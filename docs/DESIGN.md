@@ -16,6 +16,11 @@ These rules keep every screen consistent. Every change follows them, including t
   until all are sent; a PO past its ship date says "N days past the ship date" in red on the buyer's page and in the update, until a new date is set; the buyer's page opens with "What moved this week" (only POs where something moved).
 - **Your styles** (buyer page, after its POs): every style the buyer ordered, one row per style and colour, with approved samples
   and final QC. Order again becomes an inquiry (`buyer_reorder`, `inquiries.reorder_of`) due today for that order's merchandiser.
+- **QC reports** (menu > QC reports, `/qc-reports`): Quality writes a sample comment sheet or an inline, midline, final or
+  re-check inspection report from the order's QC tab or New > Write a QC report. Each is a QC check saved in one go by
+  `record_qc_report` (numbered SG-SCS / SG-QIR, PDF and photos on the check, defects per class in the defect list). AQL plans
+  and the suggested result come only from `src/lib/inspection.ts`; the PDFs share `src/lib/report-pdf.ts`. A buyer's copy
+  never shows the factory's name, its representative or the fabric figures.
 - **Add POs from a sheet** (Orders > Add from a sheet): pasted rows or a CSV become one order per buyer and PO, read by
   `readSheet()` in `src/lib/po-sheet.ts`; every problem names its row, and only clean POs are added, each through `saveOrder`.
 - **A buyer's details and papers** (Buyers > a buyer): legal name, addresses, tax numbers, people, terms, export parties and

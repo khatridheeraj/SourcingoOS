@@ -151,13 +151,14 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
   const people = new Map(team.map((m) => [m.user_id, personName(m)]));
   // Photos come from private storage through links that work for an hour.
   const qcIds = (qc ?? []).map((c) => c.id);
-  const [{ data: photoRows }, { data: commentRows }, { data: defectRows }] = qcIds.length
+  const [{ data: photoRows }, { data: commentRows }, { data: defectRows }, { data: reportRows }] = qcIds.length
     ? await Promise.all([
         supabase.from("qc_photos").select("id, qc_id, path, kind, file_name").in("qc_id", qcIds).is("removed_at", null).order("created_at"),
         supabase.from("qc_comments").select("id, qc_id, body, created_by, created_at").in("qc_id", qcIds).order("created_at"),
         supabase.from("qc_defects").select("check_id, defect, pieces, severity").in("check_id", qcIds).is("removed_at", null).order("position"),
+        supabase.from("qc_reports").select("id, ref_no, check_id").in("check_id", qcIds),
       ])
-    : [{ data: [] }, { data: [] }, { data: [] }];
+    : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }];
   const stylePaths = lines.map((l) => l.photo_path).filter(Boolean) as string[];
   const dispatchPaths = [...(dRows ?? []).flatMap((d) => [d.bill_path, d.invoice_path, d.eway_path, d.lr_path, d.grn_path]), ...dispatchPhotos.map((p) => p.path)].filter(Boolean) as string[];
   const allPaths = [...(photoRows ?? []).map((p) => p.path), ...stylePaths, ...dispatchPaths, ...(stepUps ?? []).flatMap((u) => u.photos as string[]), ...(lineFiles ?? []).map((f) => f.path),
@@ -175,6 +176,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
     comments: (commentRows ?? []).filter((m) => m.qc_id === c.id)
       .map((m) => ({ id: m.id, body: m.body, at: m.created_at, by: (m.created_by && people.get(m.created_by)) || "Someone" })),
     defectList: (defectRows ?? []).filter((d) => d.check_id === c.id).map((d) => ({ defect: d.defect, pieces: d.pieces, severity: d.severity as Severity })),
+    report: (reportRows ?? []).find((x) => x.check_id === c.id) ?? null,
   }));
   // Each style passes or fails its own final QC; the order is ready to ship when all of them have passed.
   const finalPassed = lines.length > 0 && lines.every((l) => checks.find((c) => c.line_id === l.id && SHIP_QC.includes(c.kind) && !c.cancelled_at)?.result === "pass");

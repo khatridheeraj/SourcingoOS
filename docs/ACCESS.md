@@ -20,6 +20,7 @@ The owner changes a person's role and switches on Team. Three switches exist: **
 | E-way bill limits (Goods): see / change | Change | See | See | No | See | No | No | No |
 | Guarantee claims | Decide | Decide | Decide | No | Decide | Read | Raise own | No |
 | QC checks | Record | See | See | See | See | Record | Final QC photos | Own |
+| QC reports (comment sheets, inspection reports, buyer's copy) | Write | See | See | See | See | Write | No (we send the buyer's copy) | No (we send the PDF) |
 | Factories, Style catalogue, Markers, Numbers report | Yes | Yes | Yes | Yes | Yes | No (Visit plan instead) | No | Own profile |
 | Factory details and papers (GSTIN, PAN, bank, GST/PAN/cheque/agreement); full bank account needs Money | Change | Change | Change | Change | Change | No | No | Own, papers wait for our check |
 | Week and Team reports | Yes | Yes | No | No | No | No | No | No |
