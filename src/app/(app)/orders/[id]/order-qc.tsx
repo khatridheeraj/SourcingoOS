@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { day, QC_KINDS, qcKindLabel, qtyU, SHIP_QC, todayIST, dayTimeAt } from "@/lib/format";
@@ -18,6 +19,8 @@ export type QcCheck = {
   reports: { id: string; url: string; name: string }[];
   comments: { id: string; by: string; at: string; body: string }[];
   defectList: Defect[];
+  // The numbered comment sheet or inspection report written for this check, if any.
+  report: { id: string; ref_no: string } | null;
 };
 
 const pct = (d: number, p: number | null) => (p ? `${((d / p) * 100).toFixed(1)}%` : "");
@@ -295,6 +298,12 @@ export function OrderQc({ orderId, orderNo, companyId, open, canRecord, today, c
                   <button type="button" className="btn sm ml-auto" onClick={() => startFor(st.id)}>Record QC</button>
                 )}
               </div>
+              {st.id && can && open && !(adding && q.line_id === st.id) && (
+                <p className="mb-2 text-[13px]">
+                  Write a <Link className="underline" href={`/orders/${orderId}/comment-sheet?line=${st.id}`}>comment sheet</Link> for a sample, or
+                  an <Link className="underline" href={`/orders/${orderId}/inspection?line=${st.id}`}>inspection report</Link> for bulk.
+                </p>
+              )}
               {st.id && fin?.result === "fail" && open && (
                 <p className="mb-2 text-[13px] text-bad">
                   Shipping goes by the latest final QC, the Fail of {day(fin.checked_on)}.{" "}
@@ -315,6 +324,7 @@ export function OrderQc({ orderId, orderNo, companyId, open, canRecord, today, c
                     {c.cancelled_at ? "Cancelled" : c.result === "pass" ? "Pass" : "Fail"}
                   </span>
                   <span className="muted">{day(c.checked_on)} · {c.by}</span>
+                  {c.report && <Link className="num text-[13px] underline" href={`/qc-reports/${c.report.id}`}>{c.report.ref_no}</Link>}
                   {fin && c.id === fin.id && mine.filter((x) => !x.cancelled_at && SHIP_QC.includes(x.kind)).length > 1 && (
                     <span className="muted text-xs">Shipping goes by this one</span>
                   )}

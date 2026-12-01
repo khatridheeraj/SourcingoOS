@@ -88,6 +88,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       ...(edit ? [{ href: "/factories", label: "Factories", icon: "factories" as const },
         { href: "/styles", label: "Style catalogue", icon: "styles" as const },
         { href: "/markers", label: "Markers", icon: "markers" as const }] : []),
+      ...(canEnterDone(me.role) ? [{ href: "/qc-reports", label: "QC reports", icon: "check" as const }] : []),
       edit ? { href: "/reports", label: "Reports", icon: "chart" as const, also: ["/brief"] } : { href: "/brief", label: "Morning brief", icon: "sun" as const },
     ] },
     ...(me.role === "owner" ? [{ label: "Admin", items: [{ href: "/team", label: "Team", icon: "team" as const }, { href: "/activity", label: "Activity log", icon: "activity" as const },
@@ -115,6 +116,9 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     ...(money ? [
       { href: "/payments/cheques/new", label: "Add a cheque", icon: "payments" as const, hint: "A cheque received from a buyer" },
       { href: "/payments/invoices/new", label: "Add an invoice", icon: "bills" as const, hint: "Our sales invoice to a buyer" },
+    ] : []),
+    ...(canRecordQc(me.role) ? [
+      { href: "/qc-reports/new", label: "Write a QC report", icon: "check" as const, hint: "Sample comment sheet or inline, midline, final inspection" },
     ] : []),
   ];
 
