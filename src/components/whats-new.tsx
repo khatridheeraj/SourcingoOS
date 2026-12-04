@@ -10,8 +10,6 @@ type Item = { icon: IconName; title: string; text: string };
 
 // What changed for this person's work, shown once on Home until they close it. Remembered on this phone or computer only.
 // Kept to three lines: Home is for today's work, not reading.
-// Quality owns the updates from the factory floor (26 Oct 2026).
-const FLOOR: Item = { icon: "factories", title: "Live from the factory floor", text: "Quality visits the factories and posts every style's step with photos. See it on each order under Styles, and on Home." };
 // Team notes (10 Nov 2026).
 const NOTES: Item = { icon: "notes", title: "Talk on the order, not WhatsApp", text: "Every order has Notes. Write what happened, tag a colleague with @ and their name, add photos. It shows on their Home until they reply." };
 const MONEY: Item = { icon: "payments", title: "Your Home is money now", text: "Money to collect, bills to pay and invoices to make. Order jobs like ship dates and factory chasing stay with the merchandisers." };
