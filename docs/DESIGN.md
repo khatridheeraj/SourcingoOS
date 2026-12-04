@@ -48,6 +48,13 @@ These rules keep every screen consistent. Every change follows them, including t
 - **Factory details and papers** (`supabase/migrations/0135_factory_kyc.sql`): `factory_gaps()` alone decides what a factory still
   owes and "Ready for POs"; a factory PO can't be sent for approval or released until it is empty. Add factory takes every detail;
   the factory page and the factory's own panel show `FactoryKycCard`, and Ask the factory sends its link with the missing list.
+- **Factory onboarding and audits** (`supabase/migrations/0146_factory_audits.sql`): form > audit > owner approval >
+  agreement > Ready for POs. The checklist, its critical points and the suggested result come only from `auditResult()` in
+  `src/lib/factory-audit.ts` (the database recounts with the same 27 points); the stage on Factories > Onboarding comes only
+  from `pipelineStage()` in `src/lib/factory-pipeline.ts`. Audit photos are taken in the app with the phone's location and
+  time, never from EXIF. The owner decides under Your approvals; `factory_audit_blocker()` stops POs on a Not approved audit,
+  on one still waiting with a Not approved recommendation or a critical No, and above the trial cap. An owner-approved audit
+  is the factory's verification visit. The factory sees only its result and corrective actions; buyers see none of it.
 - **E-way bill only when the law asks** (`docs/EWAY-BILL.md`): the database clears a lot's e-way bill step when its invoice with
   GST is not above the limit for where it goes (`dispatch_eway_rule`, limits in `companies.eway_rules`, owner edits them on Goods).
   Screens explain it with `src/lib/eway.ts` and never decide it again.

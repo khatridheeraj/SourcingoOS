@@ -332,3 +332,45 @@ from public.market_listings m,
      (values ('20000000-0000-0000-0000-000000000002', 372::numeric, 45, 'Own stitching unit, 60 machines. Can start cutting in 5 days.', '2 days'),
              ('20000000-0000-0000-0000-000000000003', 355::numeric, 52, null, '1 day')) v (factory, rate, ready, note, ago)
 where m.id = '30000000-0000-0000-0000-000000000001';
+
+-- 19. Factory audits (0146). Kkora (the factory login's own) was audited three weeks ago and the owner approved it, with
+-- corrective actions, one done. Shree was audited yesterday by the merchandiser and waits on the owner under Your approvals:
+-- one point answered No, and its packing photo was taken about 550 m from the gate, so it is flagged.
+set role authenticated;
+create function pg_temp.audit_checklist(p_no text) returns jsonb language sql as $$
+  select jsonb_agg(jsonb_build_object('key', key, 'answer', case when key = p_no then 'no' else 'yes' end,
+                                      'remark', case when key = p_no then 'No record kept; the supervisor counts by memory.' end))
+  from public.factory_audit_points()
+$$;
+create function pg_temp.audit_photos(p_factory uuid, p_audit uuid, p_far boolean, p_at timestamptz) returns jsonb language sql as $$
+  select jsonb_agg(jsonb_build_object('shot', s, 'path', (select id from public.companies) || '/factory-audits/' || p_factory || '/' || p_audit || '/' || s || '.jpg',
+                                      'lat', 26.9124 + case when p_far and s = 'packing' then 0.005 else 0.0001 * i end, 'lng', 75.7873, 'accuracy', 8 + i,
+                                      'taken_at', p_at + make_interval(mins => i::int * 6)))
+  from unnest(array['gate', 'store', 'cutting', 'stitching', 'finishing', 'packing', 'licences']) with ordinality u (s, i)
+$$;
+create function pg_temp.audit_body(p_on date, p_no text, p_rec text, p_note text) returns jsonb language sql as $$
+  select jsonb_build_object('audit_on', p_on, 'kind', 'new', 'counted_pieces_month', '22000',
+    'profile', jsonb_build_object('category', 'wovens', 'holiday', 'sun', 'moq', '300', 'floor_area', '6500', 'sampling_days', '7', 'production_days', '35',
+      'tables', '{"cutting":{"qty":"2","length":"30","width":"6"},"checking":{"qty":"3","length":"8","width":"4"},"packing":{"qty":"1","length":"10","width":"4"}}'::jsonb,
+      'machines', '{"single_needle":"42","overlock":"8","flatlock":"3","kaaj":"2","button":"2","steam_press":"5"}'::jsonb,
+      'crew', '{"tailors":{"own":"34","contract":"12"},"cutting_masters":{"own":"2"},"checkers":{"own":"5"},"helpers":{"own":"8","contract":"4"},"supervisors":{"own":"2"}}'::jsonb,
+      'brands', 'Kaftanize, local labels', 'garments', 'Kurtas, co-ord sets, kaftans', 'fabrics', 'Cotton, rayon, linen',
+      'inhouse', 'Cutting, stitching, finishing, packing', 'outsourced', 'Printing, embroidery', 'payment_terms', '60 days'),
+    'checklist', pg_temp.audit_checklist(p_no), 'strengths', 'Own cutting room, steady team of tailors, clean finishing area.',
+    'recommendation', p_rec, 'recommend_note', p_note)
+$$;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a4');
+select public.save_factory_audit('41000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001',
+  pg_temp.audit_body(current_date - 21, 'needle_record', 'approved', null),
+  pg_temp.audit_photos('20000000-0000-0000-0000-000000000001', '41000000-0000-0000-0000-000000000001', false, (current_date - 21) + time '11:00' - interval '5 hours 30 minutes'),
+  jsonb_build_array(jsonb_build_object('what', 'Keep a broken-needle record at every line', 'due_on', current_date - 7),
+                    jsonb_build_object('what', 'Put a fire extinguisher refill date on each one', 'due_on', current_date + 10)));
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a3');
+select public.save_factory_audit('41000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000002',
+  pg_temp.audit_body(current_date - 1, 'shrinkage', 'conditional', null),
+  pg_temp.audit_photos('20000000-0000-0000-0000-000000000002', '41000000-0000-0000-0000-000000000002', true, (current_date - 1) + time '10:30' - interval '5 hours 30 minutes'),
+  jsonb_build_array(jsonb_build_object('what', 'Check shrinkage and relax fabric before cutting', 'due_on', current_date + 14)));
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1');
+select public.decide_factory_audit('41000000-0000-0000-0000-000000000001', 'approved', null, null);
+select public.tick_audit_action(id, true) from public.factory_audit_actions where audit_id = '41000000-0000-0000-0000-000000000001' and position = 1;
+reset role;

@@ -24,6 +24,7 @@ import { FactoryProfileCard } from "@/components/factory-profile";
 import { type FactoryProfile, onboardingSteps, visitState } from "@/lib/onboarding";
 import { askVisit, removeMyCert, saveMyCapacity, saveMyCert, saveMyDetails, saveMyPaper, saveMyProfile } from "./actions";
 import { FactoryKycCard } from "@/components/factory-kyc-card";
+import { FactoryAudit, type FactoryAuditData } from "./factory-audit";
 import type { PaperRow } from "@/components/factory-papers";
 import { InviteCard } from "@/components/invite-card";
 import { factoryInvite, isRef } from "@/lib/referral";
@@ -48,7 +49,7 @@ const INVITE = {
 // the same panel, read for that factory, with nothing to press.
 export async function FactoryView({ preview }: { preview?: string }) {
   const supabase = await createClient(preview ? { "x-preview-factory": preview } : undefined);
-  const [me, { data, error }, { data: ups }, { data: fileRows }, { data: detailRows }, { data: sampleRows }, { data: poRows }, { data: moneyRow }, { data: qcRows }, { data: countRows }, { data: askRows }, { data: readyRows }, { data: recordRow }, { data: guarRow }, { data: certRows }, { data: capRow }, { data: fixRows }, { data: rateRow }, { data: profRow }, { data: refCode }, { data: kycRow }] = await Promise.all([
+  const [me, { data, error }, { data: ups }, { data: fileRows }, { data: detailRows }, { data: sampleRows }, { data: poRows }, { data: moneyRow }, { data: qcRows }, { data: countRows }, { data: askRows }, { data: readyRows }, { data: recordRow }, { data: guarRow }, { data: certRows }, { data: capRow }, { data: fixRows }, { data: rateRow }, { data: profRow }, { data: refCode }, { data: kycRow }, { data: auditRow }] = await Promise.all([
     getMe(), supabase.rpc("factory_tna"), supabase.rpc("factory_step_updates"),
     // Each style's tech pack, cutting program, fabric and sizes, as the orders team entered them.
     supabase.rpc("factory_line_files"), supabase.rpc("factory_line_details"),
@@ -80,6 +81,8 @@ export async function FactoryView({ preview }: { preview?: string }) {
     supabase.rpc("my_referral_code"),
     // Its full details and papers, and what is still missing before Sourcingo can send it a PO (0135).
     supabase.rpc("factory_details_mine"),
+    // Its Sourcingo audit: the result and corrective actions only (0146).
+    supabase.rpc("factory_audit_mine"),
   ]);
   const profile = profRow as FactoryProfile | null;
   const counts = (countRows ?? []) as FactoryCount[];
@@ -150,6 +153,9 @@ export async function FactoryView({ preview }: { preview?: string }) {
       canEdit={canWrite} today={today} save={saveMyProfile} ask={askVisit} onboarding={gettingReady} />
   );
   
+  // A factory still on its way to a first order sees its audit near the top; a working one finds it after its record.
+  const auditCard = <FactoryAudit data={(auditRow ?? null) as FactoryAuditData} lang={lang} />;
+
   return (
     <>
       <div className="head">
@@ -163,6 +169,7 @@ export async function FactoryView({ preview }: { preview?: string }) {
       {error && <div className="errbox">{error.message}</div>}
       {kycMissing.length > 0 && kycCard}
       {gettingReady && profileCard}
+      {panel.orders.length === 0 && auditCard}
       {panel.orders.length === 0 ? (gettingReady ? null : 
         <div className="empty"><b>{w.noOrders}</b>{w.noOrdersSub}</div>
       ) : (
@@ -178,6 +185,7 @@ export async function FactoryView({ preview }: { preview?: string }) {
       )}
       <FactoryRecordCard facts={(recordRow ?? null) as RecordFacts | null} lang={lang}
         fix={(fixRows ?? []) as { defect: string; pieces: number; checks: number }[]} rating={rateRow as { ratings: number; average: number } | null} />
+      {panel.orders.length > 0 && auditCard}
       {!gettingReady && profileCard}
       {kycMissing.length === 0 && kycCard}
       {cap && <CapacityWeeks weeks={cap.weeks} mode="factory" lang={lang} canEdit={canWrite} save={saveMyCapacity} />}

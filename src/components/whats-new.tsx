@@ -4,7 +4,7 @@ import { useState, useSyncExternalStore } from "react";
 import { Icon, type IconName } from "@/components/nav";
 
 const KEY = "sourcingo:whats-new";
-const VERSION = "2026-12-01-qc-reports";
+const VERSION = "2026-12-04-factory-audits";
 
 type Item = { icon: IconName; title: string; text: string };
 
@@ -20,14 +20,17 @@ const CLAIMS: Item = { icon: "payments", title: "Factory claims and buyer statem
 // QC reports written in the app (1 Dec 2026).
 const QCR: Item = { icon: "check", title: "QC reports from the app", text: "Write a sample comment sheet or an inspection report on the order (QC tab) or New > Write a QC report. AQL, PDF and WhatsApp text are made for you. All of them live under QC reports." };
 const QCR_SEE: Item = { icon: "check", title: "QC reports in one place", text: "Every comment sheet and inspection report Quality writes is under QC reports and on the order's QC tab: download the PDF, copy it for WhatsApp, or make a buyer's copy without the factory." };
+// Factory audits and onboarding (4 Dec 2026).
+const AUDIT: Item = { icon: "factories", title: "Audit a factory from your phone", text: "On a factory's page, Write an audit: 27 points, photos with their location, people own and on contract. The owner decides, and Factories > Onboarding shows every new factory's stage." };
+const AUDIT_OWNER: Item = { icon: "factories", title: "Factory audits wait on you", text: "Each audit the team writes shows in Your approvals: approve, approve with a trial cap, or not. POs stop at a factory that is not approved." };
 const FOR: Record<string, Item[]> = {
-  orders: [QCR_SEE, NOTES, FLOOR],
+  orders: [AUDIT, QCR_SEE, NOTES],
   quality: [
+    AUDIT,
     QCR,
     { icon: "factories", title: "Factory visits", text: "Home lists the factories to visit, late steps first. Tap Start visit, then post each style's step: done, on track, late or a problem, with photos." },
-    NOTES,
   ],
-  owner: [QCR, NOTES, CLAIMS],
+  owner: [AUDIT_OWNER, QCR, NOTES],
   accounts: [MONEY, CLAIMS, NOTES],
 };
 

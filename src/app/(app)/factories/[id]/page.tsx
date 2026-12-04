@@ -18,7 +18,8 @@ import { type FactoryProfile, onboardingSteps, readyLine, visitState } from "@/l
 import { addDays } from "@/lib/buyer-week";
 import { FactoryLink } from "../factory-link";
 import { bookVisit, checkCert, removeCert, saveCapacity, saveCert, saveDetails, savePaper, saveProfile } from "./actions";
-import { VisitForm } from "./visit-form";
+import { AUDITORS, resultOf } from "@/lib/factory-audit";
+import { reaudit } from "@/lib/factory-pipeline";
 
 // One factory's record: what it has earned on its orders with us, and what our own visit confirmed.
 // The same numbers drive its panel and the line buyers read under their PO, so this page is the one place they're explained.
@@ -28,7 +29,7 @@ export default async function FactoryRecordPage({ params }: PageProps<"/factorie
   const me = await getMe();
   if (!canEnterDone(me?.role)) redirect("/");
   const supabase = await createClient();
-  const [{ data }, { data: certRows }, { data: capRows }, { data: leadRows }, { data: kinds }, { data: defRow }, { data: rateRows }, { data: profRow }, { data: facRow }, { data: gapRows }] = await Promise.all([
+  const [{ data }, { data: certRows }, { data: capRows }, { data: leadRows }, { data: kinds }, { data: defRow }, { data: rateRows }, { data: profRow }, { data: facRow }, { data: gapRows }, { data: auditRows }] = await Promise.all([
     supabase.rpc("factory_records", { p_factory: id }),
     supabase.from("factory_certificates").select("id, kind, name, cert_no, valid_until, path, file_name, status, status_note, from_factory")
       .eq("factory_id", id).is("removed_at", null).order("name").order("created_at"),
@@ -46,6 +47,9 @@ export default async function FactoryRecordPage({ params }: PageProps<"/factorie
     supabase.from("factories").select("name, notes, active, phone, email, legal_name, gstin, no_gst_reason, pan, udyam_no, address, city, state, pin, contact_name, whatsapp, bank_holder, bank_account, bank_ifsc, bank_name, pay_days, bank_changed_at")
       .eq("id", id).maybeSingle(),
     supabase.rpc("factory_gaps", { p_factory: id }),
+    // Its audits (0146), newest first. Taken-back ones stay on the audit's own page only.
+    supabase.from("factory_audits").select("id, ref_no, audit_on, score, recommendation, decision, decided_at, trial_cap, flags, superseded_by")
+      .eq("factory_id", id).is("cancelled_at", null).order("audit_on", { ascending: false }).order("created_at", { ascending: false }).limit(10),
   ]);
   const fac = (facRow ?? {}) as Record<string, string | number | boolean | null>;
   const gaps = ((gapRows ?? []) as Gaps[])[0] ?? { factory_id: id, missing: [], total: 15 };
@@ -85,6 +89,11 @@ export default async function FactoryRecordPage({ params }: PageProps<"/factorie
   const forBuyer = buyerLine(f, r);
   const verifiedOn = f.verified?.visited_on ?? null;
   const steps = onboardingSteps(profile, !!cap?.weeks.some((x) => x.free != null && x.said_at && x.said_at.slice(0, 10) >= addDays(today, -21)), verifiedOn, today);
+  const audits = (auditRows ?? []) as { id: string; ref_no: string; audit_on: string; score: number; recommendation: string; decision: string | null; decided_at: string | null; trial_cap: number | null; flags: string[]; superseded_by: string | null }[];
+  const latest = audits.find((a) => !a.superseded_by) ?? null;
+  const lastApproved = audits.find((a) => a.decision === "approved" || a.decision === "conditional");
+  const due = reaudit(lastApproved?.audit_on ?? null, today);
+  const canAudit = AUDITORS.includes(me?.role ?? "");
   const canLink = ["owner", "manager", "merchandiser", "accounts"].includes(me?.role ?? "");
   const since = f.since ? day(f.since).replace(/^\d+ /, "") : null;
 
@@ -148,22 +157,41 @@ export default async function FactoryRecordPage({ params }: PageProps<"/factorie
       <FactoryCerts rows={certs} today={today} folder={folder} mode="team" canEdit={canVerify}
         actions={{ save: saveCert.bind(null, id), remove: removeCert.bind(null, id), check: checkCert.bind(null, id) }} />
 
-      <section className="panel stack" aria-labelledby="ver-h">
-        <div>
-          <h2 id="ver-h" className="font-bold">Verified by Sourcingo</h2>
-          <p className="muted text-[13px]">
-            {r.visit ? (r.visit.current ? `Visited ${day(r.visit.on)}. Next visit due by ${day(r.visit.dueOn)}.` : `Last visit ${day(r.visit.on)}, over a year ago. Visit again to keep it verified.`)
-              : "Not visited yet. A visit by our team is what lets buyers read “verified” next to this factory."}
-          </p>
+      <section className="panel stack" id="audit" aria-labelledby="audit-h">
+        <div className="flex items-start justify-between gap-3">
+          <div className="grow">
+            <h2 id="audit-h" className="font-bold">Factory audit</h2>
+            <p className="muted text-[13px]">
+              {latest ? `${latest.decision ? "" : "Awaiting the owner. "}Last audited ${day(latest.audit_on)}.` : "Not audited yet. An audit at the factory, approved by the owner, is what lets buyers read “verified” next to this factory."}
+              {r.visit?.current ? ` Verified until ${day(r.visit.dueOn)}.` : ""}
+              {due ? ` Re-audit ${due.days < 0 ? `was due ${day(due.due)}` : `due by ${day(due.due)}`}.` : ""}
+            </p>
+          </div>
+          {canAudit && <Link className={`btn ${latest ? "" : "primary"}`} href={`/factories/${id}/audits/new`}>{latest ? "Write a re-audit" : "Write an audit"}</Link>}
         </div>
-        {r.visit && (
-          <dl className="facts">
-            <div><dt>GSTIN</dt><dd>{r.visit.gst ? "Checked, active" : "Not checked"}</dd></div>
-            <div><dt>Udyam</dt><dd className="code">{r.visit.udyam ?? "Not seen"}</dd></div>
-            <div><dt>Certificates seen</dt><dd>{f.verified?.certs.length ? f.verified.certs.map((c) => c.name).join(", ") : "None noted"}</dd></div>
-          </dl>
+        {audits.length > 0 && (
+          <ul className="list-none m-0 p-0 flex flex-col">
+            {audits.map((a, i) => {
+              const res = resultOf(a.decision);
+              const rec = resultOf(a.recommendation);
+              return (
+                <li key={a.id} className={`flex flex-wrap items-center gap-x-3 gap-y-1 py-2 ${i ? "border-t border-[var(--line)]" : ""}`}>
+                  <Link className="link font-semibold code" href={`/factories/${id}/audits/${a.id}`}>{a.ref_no}</Link>
+                  <span className="num text-[13px] muted">{day(a.audit_on)} · {Math.round(Number(a.score) * 100)}%</span>
+                  {res ? <span className={`chip ${res.cls}`}>{res.label}</span>
+                    : a.superseded_by ? <span className="muted text-[13px]">Replaced by a later audit</span>
+                    : <span className="chip warn">Awaiting the owner · {rec?.label.toLowerCase()} recommended</span>}
+                  {a.decision === "conditional" && a.trial_cap && <span className="muted text-[13px] num">Trial POs up to {qty(a.trial_cap)} pcs</span>}
+                  {a.flags.length > 0 && <span className="text-[13px] text-warn font-semibold">{a.flags.length} photo {a.flags.length === 1 ? "flag" : "flags"}</span>}
+                </li>
+              );
+            })}
+          </ul>
         )}
-        {canVerify && <VisitForm factoryId={f.factory_id ?? id} today={today} hasVisit={!!r.visit?.current} lastId={f.verified?.id ?? null} />}
+        <details className="howto">
+          <summary>How the audit works</summary>
+          <p>The auditor walks the floor with the form on a phone: profile, tables, machines, people (own and on contract), 27 checkpoints, and photos taken in the app with the phone&apos;s location and time. The score and a suggested result come from the checklist; any critical No means not approved. The owner decides. Approved lets POs go; approved with conditions caps each PO at a trial size; not approved stops POs until a re-audit. An approved audit counts as our visit, and a re-audit is due a year later.</p>
+        </details>
       </section>
 
       <section className="panel" aria-labelledby="more-h">
