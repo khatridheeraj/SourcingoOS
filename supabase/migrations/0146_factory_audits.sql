@@ -189,6 +189,11 @@ begin
     return array_length(v_parts, 1) = 5 and v_parts[4] in ('certs', 'photos') and v_company = public.current_company()
        and (public.can_edit_orders(v_company) or public.is_quality(v_company) or coalesce(public.my_factory()::text = v_parts[3], false));
   end if;
+  -- 0140's branch, kept: it was added in place, so this full definition carries it on.
+  if v_parts[2] = 'buyer-files' then
+    return array_length(v_parts, 1) = 4 and v_company = public.current_company()
+       and (public.can_edit_buyer_profile(v_company) or coalesce(public.my_buyer()::text = v_parts[3], false));
+  end if;
   if v_parts[2] = 'help' then
     return array_length(v_parts, 1) = 4 and v_parts[3] = auth.uid()::text and public.my_role(v_company) is not null;
   end if;

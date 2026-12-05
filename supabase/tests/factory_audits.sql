@@ -192,3 +192,7 @@ select pg_temp.expect(not exists (select 1 from public.factory_audits) and not e
   and public.factory_audit_mine() is null, 'a buyer read an audit');
 select pg_temp.expect_error($$select public.save_factory_audit(gen_random_uuid(), '20000000-0000-0000-0000-000000000001', '{}', '[]', '[]')$$, '%Only the owner%');
 reset role;
+
+-- 0140's buyer papers upload branch survives 0146's replacement of can_upload_photo.
+select pg_temp.expect(position('buyer-files' in pg_get_functiondef('public.can_upload_photo(text)'::regprocedure)) > 0,
+  'can_upload_photo lost the buyer-files branch');
