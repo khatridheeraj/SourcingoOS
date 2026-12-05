@@ -5,12 +5,15 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "@/components/toast";
 import { ErrorFix } from "@/components/fix-link";
+import { AuditDecision } from "@/components/audit-decision";
+import type { AuditResult } from "@/lib/factory-audit";
 import { releaseFactoryPo, sendBackPoLock } from "../orders/actions";
 
-// One thing waiting on the owner personally: a factory PO sent for approval, or an email from an unknown sender.
+// One thing waiting on the owner personally: a factory PO sent for approval, an email from an unknown sender, or a
+// factory audit to decide on.
 export type Approval = {
   key: string;
-  kind: "po" | "email";
+  kind: "po" | "email" | "audit";
   href: string;
   code?: string;
   title: string;
@@ -25,6 +28,8 @@ export type Approval = {
   // Why it can't be approved from here (the plan, the buyer's PO, photos); the PO page shows how to sort it.
   blocker?: string | null;
   testTo?: string | null;
+  // A factory audit: decided right here with the same form as on the audit's page.
+  audit?: { factoryId: string; auditId: string; factory: string; recommendation: AuditResult; criticalNos: number };
 };
 
 // Moves focus into a confirm panel when it opens (a stable ref, so it doesn't steal focus on every render).
@@ -52,7 +57,7 @@ export function Approvals({ items }: { items: Approval[] }) {
 
 function Row({ a }: { a: Approval }) {
   const router = useRouter();
-  const [mode, setMode] = useState<"" | "approve" | "back">("");
+  const [mode, setMode] = useState<"" | "approve" | "back" | "decide">("");
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
@@ -75,7 +80,9 @@ function Row({ a }: { a: Approval }) {
         {a.blocker && <span className="appr-block">{a.blocker}</span>}
       </div>
       <div className="task-acts">
-        {a.kind === "email" || a.blocker ? (
+        {a.kind === "audit" ? mode === "" && (
+          <button type="button" className="btn sm accent" onClick={() => setMode("decide")}>Decide</button>
+        ) : a.kind === "email" || a.blocker ? (
           <Link href={a.href} className="btn sm">{a.kind === "email" ? "Accept or ignore" : "Check"}</Link>
         ) : mode === "" && (
           <>
@@ -84,6 +91,11 @@ function Row({ a }: { a: Approval }) {
           </>
         )}
       </div>
+      {mode === "decide" && a.audit && (
+        <div className="appr-confirm">
+          <AuditDecision {...a.audit} compact onDone={() => setMode("")} />
+        </div>
+      )}
       {mode === "approve" && a.orderId && a.factoryId && (
         <div className="appr-confirm">
           {/* Focus lands on the question, not the button, so a second Enter can't approve by accident. */}

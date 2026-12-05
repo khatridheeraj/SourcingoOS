@@ -22,7 +22,9 @@ const STAFF = ["/today", "/", "/?status=late", "/orders/new", "/inquiries", "/in
   "/buyers", "/factories", "/styles", "/reports", "/payments", "/payables", "/tally", "/team", "/team/data", "/notifications", "/activity", "/feedback",
   // Pages inside a menu place's tab row, so every tab gets checked too.
   "/calendar", "/calendar/visits", "/markers", "/orders/sheet", "/buyers/updates", "/reports/leads", "/reports/record", "/reports/week", "/reports/team",
-  "/payables/calendar", "/payments/cash", "/payments/margin", "/factories/quality", "/factories/market", "/guarantee",
+  "/payables/calendar", "/payments/cash", "/payments/margin", "/factories/quality", "/factories/market", "/factories/onboarding", "/guarantee",
+  // A factory audit (seeded), and the audit form on a phone.
+  "/factories/20000000-0000-0000-0000-000000000002/audits/41000000-0000-0000-0000-000000000002", "/factories/20000000-0000-0000-0000-000000000002/audits/new",
   // "See what they see": a factory's panel as the team previews it (buyer previews are followed from the Buyers list).
   "/preview/factory/20000000-0000-0000-0000-000000000003"];
 const VIEWS = quick ? [["phone", false]] : [["phone", false], ["desk", false], ["phone", true], ["desk", true]];

@@ -32,6 +32,7 @@ import { bySupplier, dueOf, lakh as rupees, totals } from "@/lib/payables";
 import { PageTabs } from "@/components/page-tabs";
 import { HOME_TABS, HOME_TABS_QUALITY } from "@/lib/page-groups";
 import { type Approval, Approvals } from "./approvals";
+import { type AuditResult, resultOf } from "@/lib/factory-audit";
 import { weekOf } from "@/lib/buyer-week";
 
 type Sev = "bad" | "warn" | "ok" | "";
@@ -968,6 +969,26 @@ export default async function HomePage({ searchParams }: PageProps<"/today">) {
         orderId: o.id, factoryId: p.factory_id, factoryName: fname, blocker: blocks[i], testTo: (co as { po_mail_test_to: string | null } | null)?.po_mail_test_to ?? null,
       });
     });
+    // Factory audits waiting on the owner's decision (0146). A Not approved recommendation or a critical No already
+    // stops POs to that factory, so those say so.
+    const { data: auditRows } = await supabase.from("factory_audits")
+      .select("id, factory_id, ref_no, audit_on, created_at, created_by, score, recommendation, critical_nos, flags, factories(name)")
+      .eq("company_id", companyId).is("decision", null).is("cancelled_at", null).is("superseded_by", null).order("created_at");
+    const auditors = (auditRows ?? []).length ? await loadTeam() : [];
+    const auditorOf = new Map(auditors.map((m) => [m.user_id, personName(m)]));
+    for (const x of (auditRows ?? []) as unknown as { id: string; factory_id: string; ref_no: string; audit_on: string; created_at: string; created_by: string; score: number; recommendation: AuditResult; critical_nos: string[]; flags: string[]; factories: { name: string } | null }[]) {
+      const fname = x.factories?.name ?? "A factory";
+      const crit = x.critical_nos.length;
+      const stops = x.recommendation === "not_approved" || crit > 0;
+      approvals.push({
+        key: `audit:${x.id}`, kind: "audit", href: `/factories/${x.factory_id}/audits/${x.id}`, code: x.ref_no, title: fname,
+        what: `Factory audit · ${Math.round(Number(x.score) * 100)}% · ${resultOf(x.recommendation)!.label.toLowerCase()} recommended${crit ? ` · ${plural(crit, "critical No")}` : ""}${x.flags.length ? ` · ${plural(x.flags.length, "photo flag")}` : ""}`,
+        who: `audited ${dm(x.audit_on)} by ${auditorOf.get(x.created_by) || "the team"}`,
+        waited: waitedText(x.created_at, now), old: now - Date.parse(x.created_at) > 86_400_000,
+        blocker: stops ? "No PO to this factory until you decide." : null,
+        audit: { factoryId: x.factory_id, auditId: x.id, factory: fname, recommendation: x.recommendation, criticalNos: crit },
+      });
+    }
     for (const p of held) {
       approvals.push({
         key: `held:${p.id}`, kind: "email", href: `/pos/${p.id}`, title: p.email_subject || "Email with an attachment",
