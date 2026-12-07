@@ -5,7 +5,11 @@ import { notFound, redirect } from "next/navigation";
 import { canEditOrders, getMe } from "@/lib/auth";
 import { loadTeam, personName } from "@/lib/data";
 import { FactoryPoDoc } from "@/components/factory-po-doc";
-import { dayAt, todayIST } from "@/lib/format";
+import { dayAt, nowMs, poss, todayIST } from "@/lib/format";
+import { mailStall } from "@/lib/po-mail";
+import { loadFactoryChecks } from "@/lib/factory-checks-load";
+import { waLink } from "@/lib/quick";
+import { SITE_URL } from "@/lib/site";
 import type { LinePrice } from "@/lib/margin";
 import { PHOTO_BUCKET } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
@@ -81,6 +85,7 @@ export default async function FactoryPoPage({ params }: PageProps<"/orders/[id]/
   const po = (pos ?? []).find((p) => p.factory_id === factoryId);
   // The PO number comes from the database, so the PO link and the email carry the same one. Before the factory
   // is asked for its plan there is no PO row yet: the order's own number stands in.
+  const checks = (await loadFactoryChecks(supabase, [factoryId])).get(factoryId) ?? [];
   const poNo = (poNoRpc as string | null) || (/^SO\/\d+\/\d{4}$/i.test(o.buyer_po ?? "") ? o.buyer_po!.toUpperCase() : o.order_no);
   const due = o.revised_ship_date || o.ship_date;
   const readyBy = due && po?.buffer_days != null ? new Date(Date.parse(due) - po.buffer_days * 86_400_000).toISOString().slice(0, 10) : due;
@@ -144,10 +149,19 @@ export default async function FactoryPoPage({ params }: PageProps<"/orders/[id]/
           </div>
         </div>
       )}
+      {!accepted && checks.length > 0 && (
+        <div className="warnbox no-print stack gap-2" role="status">
+          <div><b>{checks.length === 1 ? `One of ${poss(f.name)} details looks wrong.` : `${checks.length} of ${poss(f.name)} details look wrong.`}</b> Check {checks.length === 1 ? "it" : "them"} before this PO and its payment go out.</div>
+          <ul className="kyc-checks">{checks.map((c) => <li key={c}>{c}</li>)}</ul>
+          <div className="row"><Link className="btn sm" href={`/factories/${factoryId}#details`}>Open its details</Link></div>
+        </div>
+      )}
       <PoSend orderId={o.id} factoryId={factoryId} released={released} blocker={(blocker as string | null) ?? null} factoryEmail={f.email ?? ""}
         defaultCc={me.email} link={token ? `/po/${token}` : null} testTo={co?.po_mail_test_to ?? null}
         m={{ to: po?.mail_to ?? null, cc: po?.mail_cc ?? null, requestedAt: po?.mail_requested_at ?? null, mailedAt: po?.mailed_at ?? null, lastMailedAt: po?.last_mailed_at ?? null,
           followUps: po?.follow_ups ?? 0, replyAt: po?.reply_at ?? null, replyText: po?.reply_text ?? null, acceptedAt: po?.accepted_at ?? null, acceptedVia: po?.accepted_via ?? null, acceptNote: po?.accept_note ?? null }}
+        stall={released ? mailStall({ requestedAt: po?.mail_requested_at ?? null, mailedAt: po?.mailed_at ?? null, lastMailedAt: po?.last_mailed_at ?? null, replyAt: po?.reply_at ?? null, acceptedAt: po?.accepted_at ?? null }, nowMs()) : null}
+        waText={token && f.phone ? waLink(f.phone, `${o.order_no} · Purchase order from ${co?.legal_name || co?.name || "us"}${poNo ? ` (${poNo})` : ""}. Please open it and tap Accept: ${SITE_URL}/po/${token}`) : null}
         approval={{ isOwner, ownerName: owner ? personName(owner).split(" ")[0] : "the owner", requestedAt: po?.lock_requested_at ?? null,
           requestedBy: requester ? personName(requester) : null, note: po?.lock_note ?? null, noteAt: po?.lock_note_at ?? null,
           releaseBlocker: (relBlock as string | null) ?? null, sendBlocker: (sendBlock as string | null) ?? null }} />

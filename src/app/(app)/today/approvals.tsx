@@ -30,6 +30,9 @@ export type Approval = {
   // Where the blocker is fixed, when that is not the PO page (the factory's missing details: its page).
   fix?: { href: string; label: string };
   testTo?: string | null;
+  // Details of the factory that look wrong (factoryChecks()); approving still works, after a look.
+  checks?: string[];
+  checksHref?: string;
   // A factory audit: decided right here with the same form as on the audit's page.
   audit?: { factoryId: string; auditId: string; factory: string; recommendation: AuditResult; criticalNos: number };
 };
@@ -80,6 +83,11 @@ function Row({ a }: { a: Approval }) {
         <b className="appr-what">{a.what}</b>
         <span><em className={`why ${a.old ? "warn" : ""}`}>Waiting {a.waited}</em> · {a.who}</span>
         {a.blocker && <span className="appr-block">{a.blocker}</span>}
+        {!!a.checks?.length && (
+          <span className="appr-block">
+            {a.checksHref ? <Link href={a.checksHref} className="link">Check first:</Link> : "Check first:"} {a.checks.length === 1 ? a.checks[0] : `${a.checks.length} of its details look wrong. ${a.checks[0]}`}
+          </span>
+        )}
       </div>
       <div className="task-acts">
         {a.kind === "audit" ? mode === "" && (
@@ -106,7 +114,7 @@ function Row({ a }: { a: Approval }) {
       {mode === "approve" && a.orderId && a.factoryId && (
         <div className="appr-confirm">
           {/* Focus lands on the question, not the button, so a second Enter can't approve by accident. */}
-          <p tabIndex={-1} ref={focusOnce} style={{ outline: "none" }}>Approving locks the plan and emails the PO to {a.testTo ? `the test inbox ${a.testTo}` : a.factoryName} within the hour.</p>
+          <p tabIndex={-1} ref={focusOnce} style={{ outline: "none" }}>Approving locks the plan and emails the PO to {a.testTo ? `the test inbox ${a.testTo}` : a.factoryName} within the hour.{a.checks?.length ? ` ${a.checks.length === 1 ? "One of its details looks" : `${a.checks.length} of its details look`} wrong: approve only if you have checked ${a.checks.length === 1 ? "it" : "them"}.` : ""}</p>
           <div className="row">
             <button type="button" className="btn primary" disabled={pending}
               onClick={() => act(() => releaseFactoryPo(a.orderId!, a.factoryId!), `Approved. The PO goes to ${a.testTo ? "the test inbox" : a.factoryName} within the hour`)}>

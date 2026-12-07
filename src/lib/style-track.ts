@@ -23,7 +23,7 @@ export type TrackOrder = {
   // The PO's ship date (the new one when it moved).
   due: string | null;
   // The factory POs on the order, by factory.
-  pos: { factoryId: string; released: boolean; lockRequested: boolean }[];
+  pos: { factoryId: string; released: boolean; lockRequested: boolean; blocker?: string | null; fix?: { href: string; label: string } | null }[];
   hasBuyerPo: boolean | null;
   // The order as a whole reached Packed (old orders tracked before styles had steps).
   packedAll?: boolean;
@@ -58,7 +58,7 @@ export function styleJourney(s: TrackStyle, o: TrackOrder, f: TrackFacts): Journ
   const j = journey({
     status: o.status, role: f.role,
     lines: [{ factoryId: s.factoryId, hasRate: s.hasRate }],
-    groups: [{ factoryId: s.factoryId, released: !!po?.released, lockRequested: !!po?.lockRequested }],
+    groups: [{ factoryId: s.factoryId, released: !!po?.released, lockRequested: !!po?.lockRequested, blocker: po?.blocker ?? null, fix: po?.fix ?? null }],
     hasBuyerPo: o.hasBuyerPo,
     steps: steps.map((r) => ({ stage: r.stage, planned: r.planned_on, done: r.done_on })),
     packedAll: !!o.packedAll || steps.some((r) => r.stage === "packed" && r.done_on),

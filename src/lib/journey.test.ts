@@ -34,6 +34,29 @@ test("the owner approves; others wait on the owner", () => {
   assert.equal(j({ groups: g }).next.action.kind, "none");
   assert.equal(j({ groups: g }).stage, "approve");
 });
+test("a PO sent for approval that can't be approved says why and links the fix, never a bare wait (SO-0025, 7 Dec 2026)", () => {
+  const why = "The factory's details are not complete yet. Missing: Address, Contact person. Fill them on the factory's page, or send the factory its link to fill them.";
+  const g = [{ factoryId: "f1", released: false, lockRequested: true, blocker: why, fix: { href: "/factories/f1#details", label: "Add the factory's details" } }];
+  const team = j({ groups: g });
+  assert.equal(team.stage, "approve");
+  assert.equal(team.next.title, "The owner can't approve this PO yet");
+  assert.equal(team.next.detail, why);
+  assert.deepEqual(team.next.action, { kind: "link", href: "/factories/f1#details" });
+  const owner = j({ groups: g, role: "owner" });
+  assert.equal(owner.next.title, "Can't approve the factory PO yet");
+  assert.equal(owner.next.label, "Add the factory's details");
+  // Quality still just waits.
+  assert.equal(j({ groups: g, role: "quality", hasBuyerPo: null }).next.action.kind, "none");
+});
+test("a factory that isn't ready for POs is named before the plan, not at the end of the sheet", () => {
+  const why = "The factory's details are not complete yet. Missing: Bank account and IFSC. Fill them on the factory's page, or send the factory its link to fill them.";
+  const r = j({ groups: [{ factoryId: "f1", released: false, lockRequested: false, blocker: why }] });
+  assert.equal(r.next.action.kind, "start");
+  assert.match(r.next.detail, /can't go for approval yet\. The factory's details are not complete yet\. Missing: Bank account and IFSC/);
+  // A photo or email blocker is dealt with in the sheet itself.
+  const photo = j({ groups: [{ factoryId: "f1", released: false, lockRequested: false, blocker: "Add the style photo first: A. The factory works from the picture." }] });
+  assert.doesNotMatch(photo.next.detail, /photo/);
+});
 test("late steps make the production step red", () => {
   const r = j({ steps: steps(3, "2026-10-10") });
   assert.equal(r.stage, "make");

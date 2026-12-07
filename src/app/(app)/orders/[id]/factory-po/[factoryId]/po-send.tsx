@@ -27,9 +27,10 @@ export type PoApproval = {
 };
 
 // Where the factory PO stands, and the one next step: send for approval, approve, email it, wait, answer its reply, or done.
-export function PoSend({ orderId, factoryId, released, blocker, factoryEmail, defaultCc, link, m, testTo, approval }: {
+// stall: the emailing has stopped for this PO (mailStall() in lib/po-mail.ts), worked out on the server.
+export function PoSend({ orderId, factoryId, released, blocker, factoryEmail, defaultCc, link, m, testTo, approval, stall, waText }: {
   orderId: string; factoryId: string; released: boolean; blocker: string | null; factoryEmail: string; defaultCc: string; link: string | null; m: PoMailState; testTo: string | null;
-  approval: PoApproval;
+  approval: PoApproval; stall?: { kind: "queued" | "followups"; since: string } | null; waText?: string | null;
 }) {
   const router = useRouter();
   const [to, setTo] = useState(m.to ?? factoryEmail);
@@ -103,6 +104,15 @@ export function PoSend({ orderId, factoryId, released, blocker, factoryEmail, de
     }
   } else if (waitingReply) {
     tone = "warn"; title = `The factory replied ${at(m.replyAt!)}`; body = `“${m.replyText ?? ""}” Follow-ups are paused. Answer them, then send the PO again or mark it accepted.`;
+  } else if (sending && blocker) {
+    // Approved, but the email itself waits for something (a style photo): say what, not "within the hour".
+    tone = "warn"; title = "Can't be emailed yet"; body = blocker;
+  } else if (stall) {
+    // The scheduled emailing has stopped: never promise "within the hour" or "every 2 hours" when nothing goes out.
+    tone = "warn";
+    const meanwhile = `Send ${link ? "the PO link" : "the PO"} to the factory on WhatsApp meanwhile${approval.isOwner ? "." : `, and tell ${approval.ownerName} the PO emails have stopped.`}`;
+    title = stall.kind === "queued" ? `Not emailed yet · approved ${at(stall.since)}` : `No follow-up since ${at(stall.since)}`;
+    body = stall.kind === "queued" ? `The PO email hasn't gone out. ${meanwhile}` : `The factory hasn't accepted yet and the follow-up emails have stopped. ${meanwhile}`;
   } else if (sending) {
     title = m.mailedAt ? "Sending again within the hour" : "Queued: goes out within the hour";
     body = `To ${m.to}${m.cc ? `, CC ${m.cc}` : ""}.${testTo ? ` Test mode: it goes to ${testTo} instead.` : ""}`;
@@ -121,6 +131,7 @@ export function PoSend({ orderId, factoryId, released, blocker, factoryEmail, de
           {body && <p>{body}</p>}
         </div>
         <div className="row">
+          {stall && waText && <a className="btn sm primary" href={waText} target="_blank" rel="noreferrer">Send on WhatsApp</a>}
           {link && <button type="button" className="btn sm" onClick={copy}>Copy PO link</button>}
           {link && <a className="btn sm" href={link} target="_blank" rel="noreferrer">Open as factory</a>}
         </div>
@@ -155,7 +166,8 @@ export function PoSend({ orderId, factoryId, released, blocker, factoryEmail, de
       )}
       {released && !m.acceptedAt && (
         <div className="row mt-3">
-          {!form && <button type="button" className="btn primary" disabled={!!blocker || pending} title={blocker ?? undefined}
+          {/* While the emailing is stopped, another "Email PO" would only queue behind the ones already waiting. */}
+          {!form && !stall && <button type="button" className="btn primary" disabled={!!blocker || pending} title={blocker ?? undefined}
             onClick={() => setForm(true)}>{m.mailedAt ? "Send the PO again" : "Email PO to factory"}</button>}
           {!marking && <button type="button" className="btn" disabled={pending} onClick={() => setMarking(true)}>Mark accepted</button>}
         </div>

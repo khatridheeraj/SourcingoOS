@@ -5,7 +5,7 @@ import { isPartner } from "@/lib/auth-roles";
 import { readBuyerSentPos } from "@/lib/po-inbox";
 import { fetchAll } from "@/lib/fetch-all";
 import { buyerName, loadBuyers, loadFactories, loadPace, loadTeam, personName } from "@/lib/data";
-import { day, dayNear, daysBetween, money, riskLate, dueDate, nowMs, planDueAt, PLAN_HOURS, qcKindLabel, qty, qtyTotal, SHIP_QC, stageReached, TNA_STEPS, todayIST, unitOfAll, dayTimeAt } from "@/lib/format";
+import { day, dayNear, daysBetween, istDay, money, riskLate, dueDate, nowMs, planDueAt, PLAN_HOURS, qcKindLabel, qty, qtyTotal, SHIP_QC, stageReached, TNA_STEPS, todayIST, unitOfAll, dayTimeAt } from "@/lib/format";
 import { NO_COMPANY } from "@/lib/names";
 import { poWaitDays, PO_WAIT_DAYS } from "@/lib/order-checks";
 import { forecast, paceLookup } from "@/lib/progress";
@@ -35,6 +35,9 @@ import { type Approval, Approvals } from "./approvals";
 import { type AuditResult, resultOf } from "@/lib/factory-audit";
 import { weekOf } from "@/lib/buyer-week";
 import { blockerLine, isKycBlock } from "@/lib/factory-kyc";
+import { mailStall } from "@/lib/po-mail";
+import { fixFor } from "@/lib/blocker-fix";
+import { loadFactoryChecks } from "@/lib/factory-checks-load";
 
 type Sev = "bad" | "warn" | "ok" | "";
 // One line of the to-do list: what it is, why, and the one button that deals with it.
@@ -229,7 +232,7 @@ export default async function HomePage({ searchParams }: PageProps<"/today">) {
 
   const [{ data: pos }, { data: stages }, { data: checks }, { data: shipRows }] = ids.length
     ? await Promise.all([
-        fetchAll((a, z) => supabase.from("factory_pos").select("order_id, factory_id, plan_requested_on, plan_requested_at, factory_sent_at, released_at, buffer_days, lock_requested_at, lock_requested_by, lock_note")
+        fetchAll((a, z) => supabase.from("factory_pos").select("order_id, factory_id, plan_requested_on, plan_requested_at, factory_sent_at, released_at, buffer_days, lock_requested_at, lock_requested_by, lock_note, mail_requested_at, mailed_at, last_mailed_at, reply_at, reply_text, accepted_at")
           .in("order_id", ids).order("id").range(a, z)).then(keep),
         fetchAll((a, z) => supabase.from("line_stages").select("order_id, line_id, stage, label, planned_on, done_on, not_needed, factory_on").in("order_id", ids).order("id").range(a, z)).then(keep),
         fetchAll((a, z) => supabase.from("qc_checks").select("line_id, kind, result, checked_on").in("order_id", ids).is("cancelled_at", null)
@@ -463,11 +466,38 @@ export default async function HomePage({ searchParams }: PageProps<"/today">) {
       const kyc = isKycBlock(why);
       const fname = factoryName.get(p.factory_id) ?? "The factory";
       now_.push({ key: `stuck:${p.order_id}:${p.factory_id}`, ...base(o), sev: "warn",
-        href: kyc ? `/factories/${p.factory_id}#details` : `/orders/${o.id}/factory-po/${p.factory_id}`,
+        href: fixFor(why, o.id, p.factory_id)?.href ?? `/orders/${o.id}/factory-po/${p.factory_id}`,
         // The missing items lead, so they show even when the line is cut short on a phone.
         detail: kyc ? `Missing ${blockerLine(why)!.replace(/^.*?Missing: /, "").replace(/\.$/, "")} · ${fname}` : `${blockerLine(why)} · ${fname}`,
         chip: { text: "Owner can't approve", cls: "warn" }, action: kyc ? "Add details" : "Fix the PO", sort: `1${p.lock_requested_at}` });
     });
+  }
+  // An approved factory PO the factory hasn't accepted: its reply waiting for an answer (follow-ups pause until the team
+  // answers), or the emailing that stopped (the scheduled run was off 9 Nov to 7 Dec 2026 and six approved POs sat as
+  // "Queued" for weeks with nothing on Home). Both used to show only on the PO page.
+  if (team) {
+    for (const p of pos ?? []) {
+      const o = open.find((x) => x.id === p.order_id);
+      if (!o || !p.released_at || p.accepted_at) continue;
+      const fname = factoryName.get(p.factory_id) ?? "The factory";
+      const href = `/orders/${o.id}/factory-po/${p.factory_id}`;
+      if (p.reply_at && (!p.last_mailed_at || p.reply_at > p.last_mailed_at)) {
+        now_.push({ key: `poreply:${o.id}:${p.factory_id}`, href, ...base(o), sev: "warn", chip: { text: "Factory replied", cls: "warn" },
+          detail: `${fname} replied to the PO${p.reply_text ? `: “${p.reply_text.slice(0, 120)}${p.reply_text.length > 120 ? "…" : ""}”` : ""}. Follow-ups wait until you answer.`,
+          action: "Answer", sort: `1${p.reply_at}` });
+        continue;
+      }
+      const st = mailStall({ requestedAt: p.mail_requested_at, mailedAt: p.mailed_at, lastMailedAt: p.last_mailed_at, replyAt: p.reply_at, acceptedAt: p.accepted_at }, now);
+      if (!st) continue;
+      // Already making it (a step done on its styles): the work says yes better than a reply would, so no chase.
+      const itsLines = new Set((o.order_lines ?? []).filter((l) => l.factory_id === p.factory_id).map((l) => l.id));
+      if (st.kind === "followups" && (stages ?? []).some((r) => itsLines.has(r.line_id) && r.done_on)) continue;
+      now_.push({ key: `postall:${o.id}:${p.factory_id}`, href, ...base(o), sev: "warn", chip: { text: st.kind === "queued" ? "PO not emailed" : "Follow-ups stopped", cls: "warn" },
+        detail: st.kind === "queued"
+          ? `${fname} · approved ${dm(istDay(st.since))}, never emailed. Send its PO link on WhatsApp.`
+          : `${fname} · not accepted, no follow-up since ${dm(istDay(st.since))}. Call them or send the PO link.`,
+        action: "Open PO", sort: `1${st.since}` });
+    }
   }
   // Past the ship date and not packed yet: a new date comes first, as on the order page (journey), so the order's
   // merchandiser sees it at the top of Home. Its plan and step lines wait until the date is real again.
@@ -982,6 +1012,9 @@ export default async function HomePage({ searchParams }: PageProps<"/today">) {
       })),
       asks.length ? supabase.from("companies").select("po_mail_test_to").eq("id", companyId).maybeSingle() : Promise.resolve({ data: null }),
     ]);
+    // Details that look wrong on the factories asking (the team's inbox as their email, one photo as every paper):
+    // said before the owner approves, as approving is what sends the PO and, later, the money.
+    const checksOf = await loadFactoryChecks(supabase, asks.map((p) => p.factory_id));
     const nameOf = new Map(people.map((m) => [m.user_id, personName(m)]));
     asks.forEach((p, i) => {
       const o = open.find((x) => x.id === p.order_id);
@@ -996,8 +1029,9 @@ export default async function HomePage({ searchParams }: PageProps<"/today">) {
         who: `sent by ${(p.lock_requested_by && nameOf.get(p.lock_requested_by)) || "the orders team"}`,
         waited: waitedText(p.lock_requested_at!, now), old: now - Date.parse(p.lock_requested_at!) > 86_400_000,
         orderId: o.id, factoryId: p.factory_id, factoryName: fname, blocker: blockerLine(blocks[i]),
-        // The factory's missing details are filled on its page, by the owner or the team; the PO can go back meanwhile.
-        fix: isKycBlock(blocks[i]) ? { href: `/factories/${p.factory_id}#details`, label: "Add details" } : undefined, testTo: (co as { po_mail_test_to: string | null } | null)?.po_mail_test_to ?? null,
+        // Every blocker comes with where it is fixed (blocker-fix.ts); the PO can go back meanwhile.
+        fix: blocks[i] ? fixFor(blocks[i]!, o.id, p.factory_id) ?? { href: `/orders/${o.id}/factory-po/${p.factory_id}`, label: "Open the PO" } : undefined,
+        checks: checksOf.get(p.factory_id), checksHref: `/factories/${p.factory_id}#details`, testTo: (co as { po_mail_test_to: string | null } | null)?.po_mail_test_to ?? null,
       });
     });
     // Factory audits waiting on the owner's decision (0146). A Not approved recommendation or a critical No already
