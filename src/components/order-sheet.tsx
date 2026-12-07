@@ -109,7 +109,9 @@ function UpdateView({ order, onDone, onStart }: { order: QOrder; onDone: () => v
   const groups = useMemo(() => byNextStep(order.groups), [order]);
   const [tab, setTab] = useState<"next" | "catch">("next");
   // Next steps: the styles ticked in each step's group (all at first).
-  const [picked, setPicked] = useState<Set<string>>(() => new Set(groups.flatMap((g) => g.styles.map((s) => `${g.key}:${s.id}`))));
+  // Cutting waits for a style's PPM: such a style is shown, but not picked or pickable.
+  const held = (key: string, s: QStyle) => key === "cutting" && !!s.cutHold;
+  const [picked, setPicked] = useState<Set<string>>(() => new Set(groups.flatMap((g) => g.styles.filter((s) => !held(g.key, s)).map((s) => `${g.key}:${s.id}`))));
   const [on, setOn] = useState(today);
   // Catch up: the styles chosen, and the last step they have finished.
   const styles = released.flatMap((g) => g.styles);
@@ -171,20 +173,28 @@ function UpdateView({ order, onDone, onStart }: { order: QOrder; onDone: () => v
         groups.length === 0 ? <p className="qs-note">Every step is done on every style. Lovely.</p> : (
           <div className="qs-groups">
             {groups.map((g) => {
-              const keys = g.styles.map((s) => `${g.key}:${s.id}`);
+              const keys = g.styles.filter((s) => !held(g.key, s)).map((s) => `${g.key}:${s.id}`);
+              const waits = g.styles.filter((s) => held(g.key, s));
               const n = keys.filter((k) => picked.has(k)).length;
               const w = when(g.planned, today);
               return (
                 <section key={g.key} className={`qs-group ${n ? "on" : ""}`}>
                   <label className="qs-group-h">
-                    <input type="checkbox" className="qs-check" checked={n === keys.length} ref={(el) => { if (el) el.indeterminate = n > 0 && n < keys.length; }}
+                    <input type="checkbox" className="qs-check" checked={keys.length > 0 && n === keys.length} disabled={!keys.length} ref={(el) => { if (el) el.indeterminate = n > 0 && n < keys.length; }}
                       onChange={() => setPicked((p) => { const x = new Set(p); for (const k of keys) { if (n === keys.length) x.delete(k); else x.add(k); } return x; })} />
-                    <span className="grow"><b>{g.label}</b><small>{n === keys.length ? (keys.length === 1 ? g.styles[0].style : `All ${keys.length} styles`) : `${n} of ${keys.length} styles`}</small></span>
+                    <span className="grow"><b>{g.label}</b><small>{!keys.length ? "Waits for the PPM" : n === keys.length ? (keys.length === 1 ? g.styles.find((s) => !held(g.key, s))!.style : `All ${keys.length} styles`) : `${n} of ${keys.length} styles`}</small></span>
                     <span className={`qs-when ${w.cls}`}>{w.text}</span>
                   </label>
-                  {g.styles.length > 1 && (
+                  {waits.length > 0 && (
+                    // Said here with the way to it, instead of a tick the database would refuse.
+                    <p className="qs-note qs-ppm">
+                      {waits.length === 1 ? waits[0].cutHold : `Cutting waits for the PPM on ${andList(waits.map((s) => s.style))}.`}{" "}
+                      <a className="link" href={`/orders/${order.id}/ppm?line=${waits[0].id}`}>{/actions agreed/.test(waits[0].cutHold ?? "") ? "Open the PPM actions" : "Record the PPM"}</a>
+                    </p>
+                  )}
+                  {g.styles.length - waits.length > 1 && (
                     <div className="qs-chips">
-                      {g.styles.map((s) => (
+                      {g.styles.filter((s) => !held(g.key, s)).map((s) => (
                         <button key={s.id} type="button" aria-pressed={picked.has(`${g.key}:${s.id}`)} onClick={() => setPicked((p) => toggle(p, `${g.key}:${s.id}`))}>
                           {s.style}{s.colour && <small>{s.colour}</small>}
                         </button>
@@ -267,7 +277,7 @@ function UpdateView({ order, onDone, onStart }: { order: QOrder; onDone: () => v
             ))}
           </div>
         )}
-        {error && <p className="qs-err" role="alert">{error}</p>}
+        {error && <ErrorFix error={error} orderId={order.id} className="qs-err" />}
         <button type="button" className="btn primary qs-go" disabled={pending || !rows.length || unshot.length > 0} onClick={save}>
           {pending ? "Saving…" : !rows.length ? (tab === "next" ? "Pick the styles that are done" : "Tap the last step finished")
             : unshot.length ? `Add ${unshot.length === 1 ? "the photo" : `${unshot.length} photos`} to mark done` : tab === "next" ? `Mark ${rows.length === 1 ? "it" : rows.length} done` : `Mark ${plural(rows.length, "step")} done`}

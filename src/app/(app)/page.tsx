@@ -17,6 +17,8 @@ import { PageTabs } from "@/components/page-tabs";
 import { ORDER_TABS } from "@/lib/page-groups";
 import { isPartner, type Role } from "@/lib/auth-roles";
 import { fixFor } from "@/lib/blocker-fix";
+import { orderPpm, ppmStates } from "@/lib/ppm";
+import { loadPpm } from "@/lib/ppm-load";
 
 const TABS = [
   { key: "open", label: "Open" },
@@ -89,6 +91,8 @@ export default async function OrdersPage({ searchParams }: PageProps<"/">) {
     openIds.length ? fetchAll((a, z) => supabase.from("sample_rounds").select("order_id, line_id").in("order_id", openIds).eq("status", "with_team").order("id").range(a, z)) : none,
     openIds.length ? fetchAll((a, z) => supabase.from("step_updates").select("order_id, line_id").in("order_id", openIds).eq("status", "pending").order("id").range(a, z)) : none,
   ]);
+  // Each style's pre-production meeting: once its PP sample is approved, the PPM is the next step (0150).
+  const ppmRead = await loadPpm(supabase, openIds);
   // Each style's latest final QC result (rows come newest first).
   const finalQc = new Map<string, string>();
   for (const c of qc ?? []) if (!finalQc.has(c.line_id)) finalQc.set(c.line_id, c.result);
@@ -142,11 +146,12 @@ export default async function OrdersPage({ searchParams }: PageProps<"/">) {
     const pos = (fpos as { order_id: string; factory_id: string; released_at: string | null; lock_requested_at: string | null }[]).filter((p) => p.order_id === o.id);
     const count = (xs: { order_id: string; line_id: string }[]) => xs.filter((x) => x.order_id === o.id).reduce((m, x) => m.set(x.line_id, (m.get(x.line_id) ?? 0) + 1), new Map<string, number>());
     // Each style on its own, so a late style at one factory isn't hidden behind another still waiting for its factory.
+    const ppm = ppmStates(lines, st, ppmRead);
     const states = styleStates(lines.map((l) => ({ id: l.id, style: l.style, factoryId: l.factory_id, hasRate: l.factory_rate != null, shipDate: l.ship_date ?? null })),
       { status: o.status, due: dueDate(o), hasBuyerPo: prices && withPo != null ? hasPo.has(o.id) : null, packedAll: stageReached(o.stage, "packed"), closedShort: !!o.closed_short_at,
         pos: pos.map((p) => ({ factoryId: p.factory_id, released: !!p.released_at, lockRequested: !!p.lock_requested_at, ...blockFor(o.id, p.factory_id) })) },
       { role: me?.role, today, steps: st, finalQc, ship: shipRows.filter((r) => ids.has(r.line_id)), dispatch: prices,
-        samples: count(smp as { order_id: string; line_id: string }[]), updates: count(ups as { order_id: string; line_id: string }[]) });
+        samples: count(smp as { order_id: string; line_id: string }[]), updates: count(ups as { order_id: string; line_id: string }[]), ppm, orderId: o.id });
     return orderFromStyles(journey({
       status: o.status, role: me?.role,
       lines: lines.map((l) => ({ factoryId: l.factory_id, hasRate: l.factory_rate != null })),
@@ -166,6 +171,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/">) {
       } : null,
       shipped: (() => { const sh = orderShip(shipRows, o.id); return { any: sh.shipped > 0, all: sh.shipped > 0 && sh.toShip === 0 }; })(),
       due: dueDate(o),
+      ppm: orderPpm(o.id, lines, ppm),
       riskDays: styleProgress(lines.map((l) => l.id), steps ?? [], dueDate(o), today, paceLookup(pace, lines, factoryName),
         (id) => (fpos as { order_id: string; factory_id: string; released_at: string | null }[]).some((p) => p.order_id === o.id && p.factory_id === lines.find((l) => l.id === id)?.factory_id && !!p.released_at)).riskDays,
       today,

@@ -38,6 +38,8 @@ import { blockerLine, isKycBlock } from "@/lib/factory-kyc";
 import { mailStall } from "@/lib/po-mail";
 import { fixFor } from "@/lib/blocker-fix";
 import { loadFactoryChecks } from "@/lib/factory-checks-load";
+import { ppmStates } from "@/lib/ppm";
+import { loadPpm } from "@/lib/ppm-load";
 
 type Sev = "bad" | "warn" | "ok" | "";
 // One line of the to-do list: what it is, why, and the one button that deals with it.
@@ -163,6 +165,8 @@ export default async function HomePage({ searchParams }: PageProps<"/today">) {
   // Orders whose buyer PO is on file: a factory PO goes out only against it, so the order page's next step
   // (journey) asks for it before production starts, and Home says the same.
   const withPoP = team && ids.length ? supabase.rpc("orders_with_po_file", { p_orders: ids }) : none;
+  // Each style's pre-production meeting, held before cutting (0150).
+  const ppmP = loadPpm(supabase, ids);
   const chaseP = team
     ? Promise.all([
         supabase.from("factory_chases").select("factory_id, order_id").gte("chased_at", dayStart),
@@ -752,6 +756,29 @@ export default async function HomePage({ searchParams }: PageProps<"/today">) {
       detail: `Ships ${dm(due)} · final QC not passed for ${notPassed.length === (o.order_lines ?? []).length ? "any style" : notPassed.map((l) => l.style).join(", ")}`,
       chip: { text: `Ships in ${plural(daysBetween(today, due), "day")}`, cls: chip.cls }, action: canRecordQc(me) ? "Record final QC" : "Plan final QC", sort: due + o.order_no,
       ...(canRecordQc(me) ? { qc: { orderId: o.id, kind: "final" } } : {}) });
+  }
+
+  // The PPM before cutting (Dheeraj, 7 Dec 2026): a style whose PP sample is approved and whose PPM isn't held yet, or
+  // whose cutting waits on actions agreed at it. One line per order, amber from two days before its hold-by day.
+  if (team || canRecordQc(me)) {
+    const ppmRead = await ppmP;
+    for (const o of active) {
+      const ls = o.order_lines ?? [];
+      const st = ppmStates(ls, live.filter((x) => x.order_id === o.id), ppmRead);
+      const due = ls.filter((l) => st.get(l.id)?.state === "due");
+      const acts = ls.filter((l) => st.get(l.id)?.state === "actions");
+      if (!due.length && !acts.length) continue;
+      const by = [...due, ...acts].map((l) => st.get(l.id)!.target).filter((t): t is string => !!t).sort()[0] ?? null;
+      const near = !by || by <= addDays(today, 2);
+      const names = (xs: typeof ls) => `${xs.slice(0, 3).map((l) => l.style).join(", ")}${xs.length > 3 ? ` and ${xs.length - 3} more` : ""}`;
+      const item: Item = {
+        key: `ppm:${o.id}`, href: `/orders/${o.id}/ppm${due[0] ? `?line=${due[0].id}` : ""}`, sev: near ? "warn" : "", ...base(o),
+        detail: [due.length ? `PPM with the factory before cutting: ${names(due)}` : "", acts.length ? `Cutting waits on PPM actions: ${names(acts)}` : ""].filter(Boolean).join(" · "),
+        chip: { text: !by ? "PP sample approved" : by < today ? `Was due ${dm(by)}` : by === today ? "Hold it today" : `Hold by ${dm(by)}`, cls: near ? "warn" : "" },
+        action: due.length ? "Record PPM" : "Open actions", sort: by ?? "",
+      };
+      (near ? now_ : soon).push(item);
+    }
   }
 
   // Steps factories marked done with photos in their panel, waiting for the orders team or Quality to confirm.

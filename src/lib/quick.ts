@@ -11,7 +11,9 @@ export type QStyle = { id: string; style: string; colour: string; qty: number; h
   // Its own ship date, when it ships apart from the PO.
   shipDate?: string;
   // The latest final QC or re-check (by check date), the one shipping goes by.
-  finalQc?: { result: string; on: string } };
+  finalQc?: { result: string; on: string };
+  // Why its cutting can't be marked done yet: its PPM isn't recorded, or actions agreed at it are open (src/lib/ppm.ts).
+  cutHold?: string };
 export type QGroup = {
   factoryId: string | null; factoryName: string; phone: string | null; email: string | null;
   released: boolean; asked: boolean; sent: boolean; lockRequestedAt: string; lockNote: string; bufferDays: number | null;

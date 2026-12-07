@@ -3,6 +3,7 @@ import { getMe } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { PHOTO_BUCKET } from "@/lib/storage";
 import { FactoryOrder, type PanelOrder, type StyleInfo } from "./factory-order";
+import type { FactoryMeeting } from "./factory-ppm";
 import type { FactoryUpdate } from "./step-update";
 import type { FactoryRound } from "./factory-samples";
 import type { PanelPo } from "./factory-po";
@@ -118,6 +119,8 @@ export async function FactoryView({ preview }: { preview?: string }) {
     reports: qf.filter((f) => f.kind === "report").flatMap((f) => { const url = urlOf.get(f.path); return url ? [{ name: f.name || "Report", url }] : []; }),
   }));
   const panel = (data ?? { factory: "", orders: [] }) as { factory: string; orders: PanelOrder[] };
+  // Its pre-production meetings (0150): what was agreed for bulk, and the actions, its own to tick.
+  const ppm = await loadFactoryPpm(supabase, panel.orders);
   const waiting = panel.orders.filter((o) => !o.released_at);
   const now = new Date().toISOString();
   const certs: CertRow[] = rawCerts.map(({ path, ...c }) => ({ ...c, url: path ? urlOf.get(path) ?? null : null }));
@@ -180,7 +183,7 @@ export async function FactoryView({ preview }: { preview?: string }) {
             </p>
           )}
           {toAccept > 0 && <p className="text-[13px] font-semibold text-warn">{w.posToAccept(toAccept)}</p>}
-          {panel.orders.map((o) => <FactoryOrder key={o.order_id} order={o} now={now} companyId={me?.companyId ?? ""} updates={updates} rounds={rounds.filter((r) => r.order_id === o.order_id)} lang={lang} info={info} po={pos.find((p) => p.order_id === o.order_id)} checks={checks.filter((c) => c.order_id === o.order_id)} counts={counts} asks={asks} ready={ready} canWrite={me?.role === "factory"} />)}
+          {panel.orders.map((o) => <FactoryOrder key={o.order_id} order={o} now={now} companyId={me?.companyId ?? ""} updates={updates} rounds={rounds.filter((r) => r.order_id === o.order_id)} lang={lang} info={info} po={pos.find((p) => p.order_id === o.order_id)} checks={checks.filter((c) => c.order_id === o.order_id)} counts={counts} asks={asks} ready={ready} ppm={ppm.filter((m) => m.order_id === o.order_id)} canWrite={me?.role === "factory"} />)}
         </>
       )}
       <FactoryRecordCard facts={(recordRow ?? null) as RecordFacts | null} lang={lang}
@@ -200,3 +203,25 @@ export async function FactoryView({ preview }: { preview?: string }) {
   );
 }
 
+
+// The factory's PPMs on the orders in its panel, with the styles named as its panel names them and the minutes PDF.
+async function loadFactoryPpm(supabase: Awaited<ReturnType<typeof createClient>>, orders: PanelOrder[]): Promise<FactoryMeeting[]> {
+  if (!orders.length) return [];
+  const styleOf = new Map(orders.flatMap((o) => o.lines.map((l) => [l.id, l.style] as const)));
+  const { data } = await supabase.from("ppm_meetings")
+    .select("id, order_id, ref_no, held_on, outcome, points, pdf_path, ppm_lines(line_id), ppm_actions(id, what, who, due_on, done_on, position)")
+    .in("order_id", orders.map((o) => o.order_id)).is("cancelled_at", null).order("held_on", { ascending: false });
+  const rows = ((data ?? []) as unknown as { id: string; order_id: string; ref_no: string; held_on: string; outcome: string; points: FactoryMeeting["points"]; pdf_path: string | null;
+    ppm_lines: { line_id: string }[]; ppm_actions: (FactoryMeeting["actions"][number] & { position: number })[] }[])
+    // Only meetings about its own styles (the team's preview reads as the factory too).
+    .filter((m) => m.ppm_lines.some((l) => styleOf.has(l.line_id)));
+  const pdfs = rows.flatMap((m) => (m.pdf_path ? [m.pdf_path] : []));
+  const { data: signed } = pdfs.length ? await supabase.storage.from(PHOTO_BUCKET).createSignedUrls(pdfs, 3600) : { data: [] };
+  const url = new Map((signed ?? []).filter((x) => x.signedUrl).map((x) => [x.path ?? "", x.signedUrl as string]));
+  return rows.map((m) => ({
+    id: m.id, order_id: m.order_id, ref_no: m.ref_no, held_on: m.held_on, outcome: m.outcome, points: m.points ?? [],
+    pdfUrl: m.pdf_path ? url.get(m.pdf_path) ?? null : null,
+    styles: m.ppm_lines.map((l) => styleOf.get(l.line_id)).filter((x): x is string => !!x),
+    actions: [...m.ppm_actions].sort((a, b) => a.position - b.position).map((a) => ({ id: a.id, what: a.what, who: a.who, due_on: a.due_on, done_on: a.done_on })),
+  }));
+}

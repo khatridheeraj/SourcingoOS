@@ -39,7 +39,7 @@ async function detailLinks(page) {
   const keep = new Set();
   for (const h of hrefs) {
     if (!h || !h.startsWith("/")) continue;
-    const m = /^\/(orders|inquiries|pos|payments\/(cheques|invoices)|preview\/buyer|goods|buyers\/updates|buyers|factories|factories\/market)\/[0-9a-f-]{36}(\/[a-z-]+)?$/.exec(h.split("#")[0].split("?")[0]);
+    const m = /^\/(orders|inquiries|pos|payments\/(cheques|invoices)|preview\/buyer|goods|buyers\/updates|buyers|factories|factories\/market|ppm)\/[0-9a-f-]{36}(\/[a-z-]+)?$/.exec(h.split("#")[0].split("?")[0]);
     if (m) keep.add(h.split("#")[0]);
   }
   return [...keep];

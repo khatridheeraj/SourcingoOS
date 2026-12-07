@@ -64,6 +64,8 @@ reset role;
 create function pg_temp.plan(p_order uuid, p_done int, p_slip int) returns void language plpgsql as $$
 declare s text; i int := 0; ship date; n int := 15;
 begin
+  -- Loaded as data, as no one, so the PPM gate on cutting (0150) lets the done dates in.
+  perform set_config('request.jwt.claim.sub', '', true);
   select ship_date into ship from public.orders where id = p_order;
   foreach s in array array['greige','fit_sample','fabric','printing','strike_off','pp_sample','size_set','cutting','stitching','inline','midline','finishing','packed','final_qc','ex_factory'] loop
     insert into public.line_stages (company_id, order_id, line_id, stage, planned_on, done_on)
@@ -382,4 +384,27 @@ select pg_temp.as_user('00000000-0000-0000-0000-0000000000a3');
 select public.split_line(l.id, jsonb_build_array(jsonb_build_object('qty', 700, 'ship_date', ''),
                                                   jsonb_build_object('qty', 500, 'ship_date', (current_date + 60)::text)))
 from public.order_lines l where l.style = 'MR-TOP-11';
+reset role;
+
+-- PPM before cutting (0150): the late tunic's PPM is held and waits on two actions (one the factory's, ticked on its
+-- page); the plain pants have their PP sample approved and their PPM still to hold.
+update public.line_stages set done_on = null where stage = 'cutting' and line_id = (select id from public.order_lines where style = 'NV-PANT-C');
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a3');
+select public.reserve_ppm_ref() as ppm_ref \gset
+select public.record_ppm(jsonb_build_object('id', '42000000-0000-0000-0000-000000000001', 'order_id', :'o_late',
+  'factory_id', '20000000-0000-0000-0000-000000000001', 'ref_no', :'ppm_ref', 'held_on', (current_date - 1)::text, 'place', 'factory',
+  'our_people', 'Merch, Quality', 'factory_people', 'Production manager, cutting master', 'outcome', 'hold',
+  'notes', 'Shade band signed by both sides. Bulk fabric shrinkage 3% lengthwise: pattern to be graded for it.',
+  'lines', jsonb_build_array((select id from public.order_lines where style = 'AH-TUNIC-07')),
+  'points', (select jsonb_agg(jsonb_build_object('key', k, 'label', lbl, 'status', st, 'note', nt) order by n)
+             from (values (1, 'pp_comments', 'PP sample comments closed', 'ok', 'Neck depth -1 cm, all others approved'),
+                          (2, 'tech_pack', 'Tech pack and measurements', 'ok', ''),
+                          (3, 'fabric', 'Bulk fabric', 'action', 'Shrinkage 3% lengthwise: grade the pattern for it'),
+                          (4, 'trims', 'Trims and accessories', 'action', 'Buttons to be dyed to the shade band'),
+                          (5, 'compliance', 'Buyer compliance', 'na', '')) v (n, k, lbl, st, nt)),
+  'actions', jsonb_build_array(
+    jsonb_build_object('point', 'fabric', 'what', 'Grade the pattern for 3% shrinkage', 'who', 'factory', 'due_on', (current_date + 1)::text),
+    jsonb_build_object('point', 'trims', 'what', 'Approve the dyed buttons against the shade band', 'who', 'sourcingo', 'due_on', (current_date + 2)::text)),
+  'photos', '[]'::jsonb, 'pdf_path', ''));
 reset role;
