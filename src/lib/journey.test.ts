@@ -164,3 +164,21 @@ test("without Buyer details, Dispatch (our invoice to the buyer) waits on someon
   assert.equal(areaOf("ship", true, false), "qc");
   assert.equal(areaOf("factory", true, false), "details");
 });
+
+test("an approved PP sample asks for the PPM before cutting; a factory never sees it as its step (7 Dec 2026)", () => {
+  const ppm = { due: ["AV-142"], actions: [], href: "/orders/o/ppm" };
+  const r = j({ steps: steps(7), ppm });
+  assert.equal(r.stage, "make");
+  assert.equal(r.next.title, "Hold the PPM for AV-142 before cutting");
+  assert.deepEqual(r.next.action, { kind: "link", href: "/orders/o/ppm" });
+  assert.equal(r.next.label, "Record the PPM");
+  assert.equal(r.next.tone, "warn");
+  assert.equal(j({ steps: steps(7), ppm, role: "quality" }).next.label, "Record the PPM");
+  const acts = j({ steps: steps(7), ppm: { due: [], actions: ["AV-142", "AV-143"], href: "/orders/o/ppm" } });
+  assert.equal(acts.next.title, "Finish the PPM actions for 2 styles");
+  assert.equal(acts.next.label, "Open the actions");
+  // Nothing due: the usual production step.
+  assert.notEqual(j({ steps: steps(7), ppm: { due: [], actions: [], href: "/orders/o/ppm" } }).next.label, "Record the PPM");
+  // Samples from the factory still come first.
+  assert.equal(j({ steps: steps(7), ppm, samplesToAct: 1 }).next.action.kind, "samples");
+});

@@ -9,6 +9,8 @@ import { addDays, andList, dm, EMAIL_OK, emptySteps, pastTarget, startTargets, t
 import { createClient } from "@/lib/supabase/server";
 import { saveLineStages, type LineStageInput } from "./actions";
 import { amountText } from "@/lib/payments";
+import { cutHold, ppmStates } from "@/lib/ppm";
+import { loadPpm } from "@/lib/ppm-load";
 
 const str = (v: unknown) => (v == null ? "" : String(v));
 
@@ -37,6 +39,8 @@ export async function loadQuick(orderId: string): Promise<{ error?: string; orde
   if (!o) return { error: "That order wasn't found." };
   const rate = new Map(((prices ?? []) as { id: string; factory_rate: number | null }[]).map((p) => [p.id, p.factory_rate]));
   const lines = [...(o.order_lines ?? [])].sort((a, b) => a.position - b.position);
+  // Cutting waits for each style's PPM (0150): the sheet says so instead of offering a step the database refuses.
+  const ppm = ppmStates(lines, (stages ?? []) as { line_id: string; stage: string; planned_on: string | null; done_on: string | null; not_needed: boolean }[], await loadPpm(supabase, [orderId]));
   const styleOf = (l: (typeof lines)[number]): QStyle => {
     const rows = (stages ?? []).filter((s) => s.line_id === l.id);
     const step = (key: string, label: string, extra: boolean) => {
@@ -46,6 +50,7 @@ export async function loadQuick(orderId: string): Promise<{ error?: string; orde
     const fin = (finals ?? []).find((q) => q.line_id === l.id);
     return {
       ...(fin ? { finalQc: { result: fin.result, on: str(fin.checked_on) } } : {}),
+      ...(cutHold(l.style, ppm.get(l.id)!) ? { cutHold: cutHold(l.style, ppm.get(l.id)!)! } : {}),
       id: l.id, style: l.style, colour: str(l.colour), qty: l.qty, hasRate: rate.get(l.id) != null, hasPhoto: !!l.photo_path, factoryId: l.factory_id, fabric: l.product === "fabric", shipDate: str(l.ship_date),
       steps: [...TNA_STEPS.map((t) => step(t.key, t.label, false)), ...rows.filter((s) => s.stage.startsWith("extra_")).map((s) => step(s.stage, str(s.label), true))],
     };

@@ -132,6 +132,10 @@ select pg_temp.expect_error(format($$select public.post_step_update('%s', 'ex_fa
   'Final QC and ex-factory are entered by Sourcingo, not the factory.');
 
 -- ---------------------------------------------------------------- 5. updates on closed orders, removed or moved styles
+-- PPMs (0150) have their own tests in ppm.sql; these older rules run with the PPM waived.
+reset role;
+insert into public.ppm_waivers (line_id, company_id, reason) select id, company_id, 'glitches.sql' from public.order_lines on conflict do nothing;
+set role authenticated;
 select public.post_step_update(:'k1', 'cutting', current_date, '', array[:'co' || '/' || :'ord' || '/factory/' || :'k1' || '/a.jpg']) as u_moved \gset
 select public.post_step_update(:'k2', 'cutting', current_date, '', array[:'co' || '/' || :'ord' || '/factory/' || :'k2' || '/a.jpg']) as u_removed \gset
 select public.post_step_update(:'k3', 'cutting', current_date, '', array[:'co' || '/' || :'ord' || '/factory/' || :'k3' || '/a.jpg']) as u_ok \gset

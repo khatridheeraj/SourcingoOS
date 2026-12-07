@@ -12,6 +12,9 @@ export function fixFor(error: string, orderId: string, factoryId?: string | null
   if (/style photo first/i.test(error)) return { href: `/orders/${orderId}#tna`, label: "Add the photos" };
   if (/^Not ready to approve yet|plan is not complete|factory rate/i.test(error)) return { href: `/orders/${orderId}#tna`, label: "Open the plan" };
   if (/ship date first/i.test(error)) return { href: `/orders/${orderId}#details`, label: "Set the ship date" };
+  // Cutting waits for the pre-production meeting (0150): record it, or tick off the actions agreed at it.
+  if (/agreed at (its|the) PPM/i.test(error)) return { href: `/orders/${orderId}/ppm`, label: "Open the PPM actions" };
+  if (/PPM for .+ first|pre-production meeting \(PPM\)/i.test(error)) return { href: `/orders/${orderId}/ppm`, label: "Record the PPM" };
   if (/Lock and release/i.test(error) && factoryId) return { href: `/orders/${orderId}/factory-po/${factoryId}`, label: "Open the PO" };
   return null;
 }

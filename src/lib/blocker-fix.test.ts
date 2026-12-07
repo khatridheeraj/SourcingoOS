@@ -14,6 +14,9 @@ test("every factory PO blocker links to its fix", () => {
     ["The plan is not complete yet. Missing: A (factory dates: Cutting)", "/orders/o#tna"],
     ["Enter the PO's ship date first.", "/orders/o#details"],
     ["Lock and release this factory's PO first.", "/orders/o/factory-po/f"],
+    // Cutting waits for the PPM (0150).
+    ["Record the PPM for AV-142 first: cutting is marked done only after the pre-production meeting with the factory.", "/orders/o/ppm"],
+    ["Cutting for AV-142 waits on 2 actions agreed at its PPM (SG-PPM-2026-0001): Trims in-house. Tick them done first.", "/orders/o/ppm"],
   ];
   for (const [why, href] of cases) assert.equal(fixFor(why, "o", "f")?.href, href, why);
 });

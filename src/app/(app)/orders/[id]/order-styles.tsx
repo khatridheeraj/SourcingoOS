@@ -84,7 +84,7 @@ function verdict(c: Cell, today: string): { text: string; cls: string } | null {
 
 // Every style as its own card with its full TNA, grouped by factory. A factory's plan is asked for and entered first;
 // its PO is released only once nothing is missing, and actual dates are entered after that.
-export function OrderStyles({ orderId, orderNo, companyId, open, canEdit, canDone, isOwner, today, now, dueDate, groups, initial, initialExtras, factoryDates, baselines, qc, floor = {}, counts = {}, asks = {}, ready = {}, hasBuyerPo }: {
+export function OrderStyles({ orderId, orderNo, companyId, open, canEdit, canDone, isOwner, today, now, dueDate, groups, initial, initialExtras, factoryDates, baselines, qc, floor = {}, counts = {}, asks = {}, ready = {}, hasBuyerPo, cutHold = {} }: {
   orderId: string;
   orderNo: string;
   companyId: string;
@@ -111,6 +111,8 @@ export function OrderStyles({ orderId, orderNo, companyId, open, canEdit, canDon
   ready?: Record<string, GoodsReady[]>;
   // The buyer's PO is on file: a factory PO is locked and released only against a PO received from the buyer.
   hasBuyerPo: boolean;
+  // Styles whose cutting waits for their PPM (src/lib/ppm.ts): why, and where the PPM is.
+  cutHold?: Record<string, { text: string; href: string }>;
 }) {
   const router = useRouter();
   const [dates, setDates] = useState<Dates>(initial);
@@ -392,7 +394,12 @@ export function OrderStyles({ orderId, orderNo, companyId, open, canEdit, canDon
                 <small className="step-moved" title={base.note || undefined}>Was {dm(base.on)}{base.note ? `: ${base.note}` : ""}</small>
               )}
             </label>
-            {released ? (
+            {released && s.key === "cutting" && cutHold[l.id] && !c.done_on ? (
+              // Cutting waits for the PPM: said here with the way to it, instead of a date that would be refused.
+              <div className="step-f"><span>Done</span>
+                <Link href={cutHold[l.id].href} className="link step-ask" title={cutHold[l.id].text}>PPM first · Record it</Link>
+              </div>
+            ) : released ? (
               <div className="step-f"><span>Done</span>
                 <input className="inp" type="date" min="2020-01-01" value={c.done_on} max={today} disabled={!doneEditable}
                   aria-label={`${l.style} ${s.label} done`} title="The day it was finished: today or earlier"
@@ -698,7 +705,9 @@ export function OrderStyles({ orderId, orderNo, companyId, open, canEdit, canDon
                       <div className="style-side">
                         {dirty && <span className="chip warn">Unsaved</span>}
                         {/* Hidden while any style has unsaved changes: the save reloads the dates and would drop them. */}
-                        {doneEditable && released && sm.next && !changed.length && (
+                        {doneEditable && released && sm.next?.key === "cutting" && cutHold[l.id] && !changed.length ? (
+                          <Link href={cutHold[l.id].href} className="btn sm" title={cutHold[l.id].text}>Record the PPM</Link>
+                        ) : doneEditable && released && sm.next && !changed.length && (
                           // The camera opens on a phone: a step is marked done only with a photo of the work.
                           <label className={`btn sm done-btn ${pending ? "pointer-events-none opacity-50" : ""}`} title="Take a photo of the work to mark it done">
                             {busy === `done:${l.id}` ? "Saving…" : <><CameraIcon />{sm.next.label} done today</>}

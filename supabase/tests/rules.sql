@@ -639,6 +639,10 @@ do $$ begin
   exception when insufficient_privilege then null;
   end;
 end $$;
+-- PPMs (0150) have their own tests in ppm.sql; these older rules run with the PPM waived.
+reset role;
+insert into public.ppm_waivers (line_id, company_id, reason) select id, company_id, 'rules.sql' from public.order_lines on conflict do nothing;
+set role authenticated;
 select public.save_line_stages(:'save_order', jsonb_build_array(
   jsonb_build_object('line_id', (select id from public.order_lines where style = 'OZ-103' and removed_at is null), 'stage', 'fabric', 'planned_on', pg_temp.plan('OZ-103', 'fabric'), 'done_on', '2026-11-03'),
   jsonb_build_object('line_id', (select id from public.order_lines where style = 'OZ-103' and removed_at is null), 'stage', 'cutting', 'planned_on', pg_temp.plan('OZ-103', 'cutting'), 'done_on', '2026-11-09')));

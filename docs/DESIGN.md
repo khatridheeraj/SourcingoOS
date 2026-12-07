@@ -50,6 +50,14 @@ These rules keep every screen consistent. Every change follows them, including t
   factory's page and the buyer's page work lot by lot with nothing drawn twice. `split_line` keeps what was recorded on the
   first lot and copies the plan to the rest; `join_lots` puts them back while the later lots have nothing recorded. Never
   build a second lot model beside this; where the buyer's own style name matters use `lot_base` / `baseStyle()`.
+- **PPM before cutting** (`supabase/migrations/0150_ppm.sql`, `src/lib/ppm.ts`): after the PP sample is approved, the orders
+  team or Quality holds the pre-production meeting with the factory (order page > Record the PPM, `/orders/<id>/ppm`): who came,
+  the 15-point checklist (Agreed / Needs action / Not needed), actions with owner and date, photos, and "Cleared to cut" or
+  "Cut after the actions". Saved in one go by `record_ppm` with its numbered minutes (SG-PPM-YYYY-NNNN, `ppm-pdf.ts`).
+  `ppm_cut_blocker()` alone decides whether cutting may be marked done; `cutHold()` / `ppmState()` say the same on screen, the
+  next step (`journey()`), Home and the style sheet show it with its fix link, and the factory sees its meetings and ticks its
+  own actions on its page. Fabric, waived styles (cutting due before 7 Dec 2026) and styles past cutting need none. A lot
+  carries its style's PPM. Buyers see none of it.
 - **A step marked done carries photos of the work.** The factory's updates and Quality's visits always did; the team's done dates
   now go through `mark_steps_done` with photos in the style's folder (`step_proofs`), which the buyer sees beside the factory's.
   Final QC is exempt: its check has its own photos.

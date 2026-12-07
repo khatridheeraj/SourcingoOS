@@ -5,6 +5,7 @@
 import { journey, STAGES, type Journey, type StageKey } from "./journey.ts";
 import { dayNear } from "./format.ts";
 import { project, shipRisk } from "./tna-plan.ts";
+import { ppmHref, type PpmState } from "./ppm.ts";
 
 export type TrackStep = { line_id: string; stage: string; planned_on: string | null; done_on: string | null; not_needed?: boolean | null };
 export type TrackShip = { line_id: string; ordered: number; bought: number; billed: number; shipped: number };
@@ -42,6 +43,9 @@ export type TrackFacts = {
   updates?: Map<string, number>;
   // Whether this person sees dispatch (bills and invoices).
   dispatch: boolean;
+  // Each style's PPM (src/lib/ppm.ts), and the order it is on, for the link to it. Left out, no PPM step is shown.
+  ppm?: Map<string, PpmState>;
+  orderId?: string;
 };
 
 export type StyleState = { id: string; style: string; factoryId: string | null; due: string | null; j: Journey };
@@ -76,6 +80,10 @@ export function styleJourney(s: TrackStyle, o: TrackOrder, f: TrackFacts): Journ
     due,
     // Will it miss its ship date at this pace? A step past target while the date still holds is an update to make (amber),
     // as the style's own card on the order says.
+    ppm: f.ppm && f.orderId ? (() => {
+      const p = f.ppm.get(s.id);
+      return { due: p?.state === "due" ? [s.style] : [], actions: p?.state === "actions" ? [s.style] : [], href: ppmHref(f.orderId, s.id) };
+    })() : undefined,
     riskDays: (() => { const r = shipRisk(project(steps.map((x) => ({ stage: x.stage, planned_on: x.planned_on, done_on: x.done_on })), f.today), due); return r.level === "risk" ? r.daysLate : 0; })(),
     today: f.today,
   });
@@ -83,6 +91,10 @@ export function styleJourney(s: TrackStyle, o: TrackOrder, f: TrackFacts): Journ
   if (j.stage === "factory" && j.next.action.kind === "start") {
     return { ...j, next: { ...j.next, title: s.factoryId ? "Add the factory rate" : "Pick a factory", label: s.factoryId ? "Add rate" : "Pick factory",
       detail: s.factoryId ? "The factory PO needs this style's rate." : "Choose who makes this style. The rest of the order carries on meanwhile." } };
+  }
+  // Said of one style: its name is on the row already.
+  if (j.next.action.kind === "link" && /^(Hold the PPM|Finish the PPM actions) for /.test(j.next.title)) {
+    return { ...j, next: { ...j.next, title: j.next.title.startsWith("Hold") ? "Hold the PPM before cutting" : "Finish the PPM actions before cutting" } };
   }
   // Late steps on one style: name the step and its day, which says more than a count.
   if (j.stage === "make" && j.overdue > 0 && j.nextStep?.planned && j.next.action.kind !== "review" && j.next.action.kind !== "samples") {
