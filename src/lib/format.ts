@@ -117,3 +117,12 @@ export const TNA_STEPS: { key: string; label: string; qc?: string[]; required?: 
 export const poss = (name: string) => (/s$/i.test(name.trim()) ? `${name.trim()}'` : `${name.trim()}'s`);
 // The day (YYYY-MM-DD) a moment fell on in India.
 export const istDay = (ts: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date(ts));
+
+// A date whose year is a slip of the keyboard (0226 for 2026, 2062): before 2020 or more than five years ahead.
+// Date pickers accept any year typed on a computer, so every saved step, check and ship date is checked with this.
+export function oddYear(d: string | null | undefined): boolean {
+  if (!d) return false;
+  const y = Number(d.slice(0, 4));
+  return !Number.isFinite(y) || y < 2020 || y > new Date().getFullYear() + 5;
+}
+export const yearMsg = (d: string) => `Check the year: ${d.slice(0, 4)} can't be right.`;

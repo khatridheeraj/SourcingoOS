@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dayAtNear, dayNear, dayTimeAt, dayTimeNear, money, qtyTotal, qtyU, unitOf, unitOfAll } from "./format.ts";
+import { dayAtNear, dayNear, dayTimeAt, dayTimeNear, money, oddYear, qtyTotal, qtyU, unitOf, unitOfAll } from "./format.ts";
 
 test("fabric is counted in metres, garments in pieces", () => {
   assert.equal(unitOf("fabric"), "m");
@@ -81,4 +81,13 @@ test("money shows paise as two digits, and whole rupees whole", () => {
   assert.equal(money(0.05), "₹0.05");
   assert.equal(money(-12.5), "₹-12.50");
   assert.equal(money(125000.75), "₹1,25,000.75");
+});
+
+test("oddYear catches a year typed wrong, never a real date", () => {
+  assert.equal(oddYear("0226-11-26"), true);
+  assert.equal(oddYear("2062-01-01"), true);
+  assert.equal(oddYear("2019-12-31"), true);
+  assert.equal(oddYear("2026-11-26"), false);
+  assert.equal(oddYear(""), false);
+  assert.equal(oddYear(null), false);
 });

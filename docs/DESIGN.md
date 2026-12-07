@@ -67,6 +67,10 @@ These rules keep every screen consistent. Every change follows them, including t
 - **Details that look wrong** (`src/lib/factory-checks.ts`): the team's own inbox as a factory email, an email, mobile or
   GSTIN shared by two factories, terms under 7 days, a branch as the bank name, one file as two papers or another
   factory's paper. Shown on the factory page, the PO page and Your approvals; they never block and never change data.
+- **A date's year is checked** (`oddYear()` in `src/lib/format.ts`): a picker takes any year from a keyboard, so every save of a
+  step, QC, ship or factory date refuses a year before 2020 or more than five years ahead and says which year looks wrong.
+- **A draft kept on the phone belongs to one thing** (a style's report, a factory's audit): its key names that thing, an
+  untouched form is never a draft, and a restored draft says so with Start again.
 - **E-way bill only when the law asks** (`docs/EWAY-BILL.md`): the database clears a lot's e-way bill step when its invoice with
   GST is not above the limit for where it goes (`dispatch_eway_rule`, limits in `companies.eway_rules`, owner edits them on Goods).
   Screens explain it with `src/lib/eway.ts` and never decide it again.
