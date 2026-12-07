@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkKyc, gstinChecksumOk, stateOfCode } from "./factory-kyc.ts";
+import { blockerLine as bl, checkKyc, gstinChecksumOk, isKycBlock as kyc, stateOfCode } from "./factory-kyc.ts";
 
 test("GSTIN check digit", () => {
   assert.equal(gstinChecksumOk("08ABRCS2561B1Z9"), true);
@@ -29,4 +29,16 @@ test("what was typed is checked, what is empty is fine", () => {
   assert.equal(checkKyc({ udyam_no: "UDYAM-RJ-17-0081988" }), null);
   assert.equal(checkKyc({ pay_days: "60" }), null);
   assert.equal(checkKyc({ pay_days: "sixty" })?.field, "pay_days");
+});
+
+
+
+test("a blocked PO's line keeps the missing items and drops the help", () => {
+  const why = "The factory's details are not complete yet. Missing: Address, Contact person, Mobile. Fill them on the factory's page, or send the factory its link to fill them.";
+  assert.equal(bl(why), "The factory's details are not complete yet. Missing: Address, Contact person, Mobile.");
+  assert.ok(kyc(why));
+  assert.equal(bl("Enter the PO's ship date first."), "Enter the PO's ship date first.");
+  assert.equal(bl("Add the style photo first: A1. The factory works from the picture."), "Add the style photo first: A1.");
+  assert.equal(bl(null), null);
+  assert.ok(!kyc("Enter the PO's ship date first."));
 });

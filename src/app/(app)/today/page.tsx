@@ -34,6 +34,7 @@ import { HOME_TABS, HOME_TABS_QUALITY } from "@/lib/page-groups";
 import { type Approval, Approvals } from "./approvals";
 import { type AuditResult, resultOf } from "@/lib/factory-audit";
 import { weekOf } from "@/lib/buyer-week";
+import { blockerLine, isKycBlock } from "@/lib/factory-kyc";
 
 type Sev = "bad" | "warn" | "ok" | "";
 // One line of the to-do list: what it is, why, and the one button that deals with it.
@@ -441,6 +442,33 @@ export default async function HomePage({ searchParams }: PageProps<"/today">) {
   const noPoAsked = new Set<string>();
   const shipSoonChip = (due: string | null | undefined): Item["chip"] =>
     !due ? { text: "No ship date", cls: "bad" } : due < addDays(today, 30) ? { text: `Ships ${dm(due)}`, cls: "warn" } : undefined;
+  // A PO sent for approval that the owner can't approve yet (the factory's details or papers, a missing photo, the
+  // plan): the team sees why on Home, or it would sit as "sent for approval" while the owner sees only a block
+  // (Dheeraj, 7 Dec 2026: "this PO is not coming for approval"). The owner sees the same reason under Your approvals.
+  const stuck = new Set<string>();
+  if (team && !owner) {
+    const asked = (pos ?? []).filter((p) => p.lock_requested_at && !p.released_at && open.some((o) => o.id === p.order_id));
+    const whys = await Promise.all(asked.map(async (p) => {
+      const [{ data: r }, { data: s }] = await Promise.all([
+        supabase.rpc("release_blocker", { p_order: p.order_id, p_factory: p.factory_id }),
+        supabase.rpc("po_send_blocker", { p_order: p.order_id, p_factory: p.factory_id }),
+      ]);
+      return (r as string | null) || (s as string | null);
+    }));
+    asked.forEach((p, i) => {
+      const why = whys[i];
+      const o = open.find((x) => x.id === p.order_id)!;
+      if (!why) return;
+      stuck.add(`${p.order_id}:${p.factory_id}`);
+      const kyc = isKycBlock(why);
+      const fname = factoryName.get(p.factory_id) ?? "The factory";
+      now_.push({ key: `stuck:${p.order_id}:${p.factory_id}`, ...base(o), sev: "warn",
+        href: kyc ? `/factories/${p.factory_id}#details` : `/orders/${o.id}/factory-po/${p.factory_id}`,
+        // The missing items lead, so they show even when the line is cut short on a phone.
+        detail: kyc ? `Missing ${blockerLine(why)!.replace(/^.*?Missing: /, "").replace(/\.$/, "")} · ${fname}` : `${blockerLine(why)} · ${fname}`,
+        chip: { text: "Owner can't approve", cls: "warn" }, action: kyc ? "Add details" : "Fix the PO", sort: `1${p.lock_requested_at}` });
+    });
+  }
   // Past the ship date and not packed yet: a new date comes first, as on the order page (journey), so the order's
   // merchandiser sees it at the top of Home. Its plan and step lines wait until the date is real again.
   const pastDue = new Set<string>();
@@ -508,6 +536,8 @@ export default async function HomePage({ searchParams }: PageProps<"/today">) {
         now_.push({ ...item, sev: "bad", detail: `${fname} hasn't sent its dates within ${PLAN_HOURS} hours. Chase them, or tap Factory agreed if they said yes on the phone.`,
           chip: { text: hours ? `${plural(hours, "hour")} past deadline` : "Just past deadline", cls: "bad" }, action: "Factory agreed", sort: dueAt.toISOString(),
           chase: chaseFor(o, f, `*${o.order_no}${o.buyer_po ? ` · PO ${o.buyer_po}` : ""} · ${fname}*\nPlease send your dates for these styles today, or tell us you agree to ours: ${fl.map((l) => l.style).join(", ")}.${linkOf.get(f) ? `\n\n${panelLine(linkOf.get(f))}` : ""}`) });
+      } else if (stuck.has(`${o.id}:${f}`)) {
+        // Already on To do above, with why the owner can't approve it.
       } else if (!gaps && po?.lock_requested_at) {
         // Every factory PO waits for the owner's lock (Dheeraj, 20 Oct 2026); the owner sees these under Your approvals.
         waiting.push({ ...item, sev: "", detail: `${fname} · sent for approval ${dayTimeAt(new Date(po.lock_requested_at))}`, action: "See plan" });
@@ -947,9 +977,8 @@ export default async function HomePage({ searchParams }: PageProps<"/today">) {
           supabase.rpc("release_blocker", { p_order: p.order_id, p_factory: p.factory_id }),
           supabase.rpc("po_send_blocker", { p_order: p.order_id, p_factory: p.factory_id }),
         ]);
-        // The first sentence says it; the PO page has the rest and the fix.
-        const why = (r as string | null) || (s as string | null);
-        return why ? why.split(/(?<=\.) /)[0] : null;
+        // The first sentence says it, with what is missing; the PO page has the rest and the fix.
+        return (r as string | null) || (s as string | null);
       })),
       asks.length ? supabase.from("companies").select("po_mail_test_to").eq("id", companyId).maybeSingle() : Promise.resolve({ data: null }),
     ]);
@@ -966,7 +995,9 @@ export default async function HomePage({ searchParams }: PageProps<"/today">) {
         what: `Factory PO to ${fname} · ${plural(fl.length, "style")} · ${qtyTotal(fl)}${value ? ` · ${lakh(value)}` : ""}${due ? ` · ships ${dm(due)}` : ""}`,
         who: `sent by ${(p.lock_requested_by && nameOf.get(p.lock_requested_by)) || "the orders team"}`,
         waited: waitedText(p.lock_requested_at!, now), old: now - Date.parse(p.lock_requested_at!) > 86_400_000,
-        orderId: o.id, factoryId: p.factory_id, factoryName: fname, blocker: blocks[i], testTo: (co as { po_mail_test_to: string | null } | null)?.po_mail_test_to ?? null,
+        orderId: o.id, factoryId: p.factory_id, factoryName: fname, blocker: blockerLine(blocks[i]),
+        // The factory's missing details are filled on its page, by the owner or the team; the PO can go back meanwhile.
+        fix: isKycBlock(blocks[i]) ? { href: `/factories/${p.factory_id}#details`, label: "Add details" } : undefined, testTo: (co as { po_mail_test_to: string | null } | null)?.po_mail_test_to ?? null,
       });
     });
     // Factory audits waiting on the owner's decision (0146). A Not approved recommendation or a critical No already

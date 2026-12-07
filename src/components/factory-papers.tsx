@@ -11,6 +11,8 @@ import { uploadPhotos, uploadReports } from "@/lib/photos";
 export type PaperRow = {
   id: string; kind: DocKind; cert_no: string | null; valid_until: string | null; url: string | null; file_name: string | null;
   status: "pending" | "checked" | "turned_down"; status_note: string | null;
+  // Another paper of this factory is the very same file (the team's page only).
+  sameAs?: DocKind | null;
 };
 export type PaperInput = { kind: DocKind; no: string; until: string; path: string; fileName: string | null };
 type Result = Promise<{ error?: string }>;
@@ -89,7 +91,7 @@ export function FactoryPapers({ rows, folder, mode, lang = "en", canEdit, noGst,
         const missing = !r || r.status === "turned_down";
         return (
           <li key={d.kind} className="paper-row">
-            <span className={`paper-dot ${skip ? "" : missing ? (d.need ? "warn" : "") : r?.status === "pending" ? "warn" : "ok"}`} aria-hidden />
+            <span className={`paper-dot ${skip ? "" : missing ? (d.need ? "warn" : "") : r?.status === "pending" || (mode === "team" && r?.sameAs) ? "warn" : "ok"}`} aria-hidden />
             <div className="grow min-w-0">
               <div className="row gap-2">
                 <b>{label}</b>
@@ -102,6 +104,9 @@ export function FactoryPapers({ rows, folder, mode, lang = "en", canEdit, noGst,
                 {r?.url && <>{(r.cert_no || (r.valid_until && !ranOut)) ? " · " : ""}<a className="link" href={r.url} target="_blank" rel="noreferrer">{w.open}</a></>}
               </small>
               {r?.status === "turned_down" && r.status_note && <small className="block text-bad">{r.status_note}</small>}
+              {mode === "team" && r?.sameAs && r.status !== "turned_down" && (
+                <small className="block text-warn">Same file as the {DOC_KINDS.find((x) => x.kind === r.sameAs)?.label ?? "other paper"}. Open it and upload the right paper.</small>
+              )}
               {canEdit && mode === "team" && r?.status === "pending" && actions.check && downId !== r.id && (
                 <div className="row mt-2 gap-2">
                   <button type="button" className="btn sm" disabled={pending} onClick={() => check(r.id, true, "")}>{w.real}</button>

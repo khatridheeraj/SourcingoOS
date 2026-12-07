@@ -74,7 +74,17 @@ export default async function FactoryRecordPage({ params }: PageProps<"/factorie
   const { data: signed } = paths.length ? await supabase.storage.from(PHOTO_BUCKET).createSignedUrls(paths, 3600) : { data: [] };
   const urlOf = new Map((signed ?? []).filter((x) => x.signedUrl).map((x) => [x.path, x.signedUrl]));
   const certs: CertRow[] = rawCerts.map(({ path, ...c }) => ({ ...c, url: path ? urlOf.get(path) ?? null : null }));
-  const papers = rawPapers.map(({ path, ...c }) => ({ ...c, url: path ? urlOf.get(path) ?? null : null })) as unknown as PaperRow[];
+  // The same file uploaded as two papers (7 Dec 2026: one WhatsApp photo went up as the GST certificate, PAN card,
+  // cancelled cheque and agreement alike): storage knows each file's fingerprint, so the page says which match.
+  const dirs = [...new Set(rawPapers.map((c) => c.path?.slice(0, c.path.lastIndexOf("/"))).filter((x): x is `${string}/${string}` => !!x && x.includes("/")))];
+  const listed = await Promise.all(dirs.map(async (d) => ((await supabase.storage.from(PHOTO_BUCKET).list(d, { limit: 200 })).data ?? [])
+    .map((o) => [`${d}/${o.name}`, `${o.metadata?.eTag ?? ""}:${o.metadata?.size ?? ""}`] as const)));
+  const printOf = new Map<string, string>(listed.flat().filter(([, v]) => v.length > 2));
+  const papers = rawPapers.map(({ path, ...c }) => {
+    const print = path ? printOf.get(path) : undefined;
+    const twin = print ? rawPapers.find((o) => o.kind !== c.kind && o.path && printOf.get(o.path) === print) : undefined;
+    return { ...c, url: path ? urlOf.get(path) ?? null : null, sameAs: twin?.kind ?? null };
+  }) as unknown as PaperRow[];
   const editsOrders = canEditOrders(me?.role);
   const cap = ((capRows ?? []) as FactoryCap[])[0];
   const fabricCount = ((kinds ?? []) as { product: string }[]).filter((k) => k.product === "fabric").length;

@@ -27,6 +27,8 @@ export type Approval = {
   factoryName?: string;
   // Why it can't be approved from here (the plan, the buyer's PO, photos); the PO page shows how to sort it.
   blocker?: string | null;
+  // Where the blocker is fixed, when that is not the PO page (the factory's missing details: its page).
+  fix?: { href: string; label: string };
   testTo?: string | null;
   // A factory audit: decided right here with the same form as on the audit's page.
   audit?: { factoryId: string; auditId: string; factory: string; recommendation: AuditResult; criticalNos: number };
@@ -82,6 +84,11 @@ function Row({ a }: { a: Approval }) {
       <div className="task-acts">
         {a.kind === "audit" ? mode === "" && (
           <button type="button" className="btn sm accent" onClick={() => setMode("decide")}>Decide</button>
+        ) : a.fix ? mode === "" && (
+          <>
+            <button type="button" className="btn sm" onClick={() => setMode("back")}>Send back</button>
+            <Link href={a.fix.href} className="btn sm accent">{a.fix.label}</Link>
+          </>
         ) : a.kind === "email" || a.blocker ? (
           <Link href={a.href} className="btn sm">{a.kind === "email" ? "Accept or ignore" : "Check"}</Link>
         ) : mode === "" && (
