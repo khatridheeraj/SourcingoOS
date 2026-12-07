@@ -115,3 +115,29 @@ export async function savePaper(factoryId: string, p: PaperInput): Promise<{ err
   revalidatePath("/factories");
   return {};
 }
+
+// The owner accepts a factory with papers pending (0151): for 15 days, or until the papers are in (days null).
+// The database checks it is the owner; this only keeps the screens fresh.
+export async function acceptPending(factoryId: string, reason: string, days: number | null): Promise<{ error?: string; until?: string | null }> {
+  const me = await getMe();
+  if (me?.role !== "owner") return { error: "Only the owner can accept a factory with papers pending." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("accept_factory_pending", { p_factory: factoryId, p_reason: reason.trim(), p_days: days });
+  if (error) return { error: friendly(error) };
+  revalidatePath(`/factories/${factoryId}`);
+  revalidatePath("/today");
+  revalidatePath("/");
+  return { until: (data as string | null) ?? null };
+}
+
+export async function endPending(factoryId: string): Promise<{ error?: string }> {
+  const me = await getMe();
+  if (me?.role !== "owner") return { error: "Only the owner can take back an acceptance." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("end_factory_pending", { p_factory: factoryId });
+  if (error) return { error: friendly(error) };
+  revalidatePath(`/factories/${factoryId}`);
+  revalidatePath("/today");
+  revalidatePath("/");
+  return {};
+}

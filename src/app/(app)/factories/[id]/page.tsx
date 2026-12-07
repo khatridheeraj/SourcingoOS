@@ -21,6 +21,9 @@ import { FactoryLink } from "../factory-link";
 import { bookVisit, checkCert, removeCert, saveCapacity, saveCert, saveDetails, savePaper, saveProfile } from "./actions";
 import { AUDITORS, resultOf } from "@/lib/factory-audit";
 import { reaudit } from "@/lib/factory-pipeline";
+import { KycWaiver } from "@/components/kyc-waiver";
+import { type Waiver, waiverState } from "@/lib/factory-waiver";
+import { loadTeam, personName } from "@/lib/data";
 
 // One factory's record: what it has earned on its orders with us, and what our own visit confirmed.
 // The same numbers drive its panel and the line buyers read under their PO, so this page is the one place they're explained.
@@ -30,7 +33,7 @@ export default async function FactoryRecordPage({ params }: PageProps<"/factorie
   const me = await getMe();
   if (!canEnterDone(me?.role)) redirect("/");
   const supabase = await createClient();
-  const [{ data }, { data: certRows }, { data: capRows }, { data: leadRows }, { data: kinds }, { data: defRow }, { data: rateRows }, { data: profRow }, { data: facRow }, { data: gapRows }, { data: auditRows }] = await Promise.all([
+  const [{ data }, { data: certRows }, { data: capRows }, { data: leadRows }, { data: kinds }, { data: defRow }, { data: rateRows }, { data: profRow }, { data: facRow }, { data: gapRows }, { data: auditRows }, { data: waiverRows }] = await Promise.all([
     supabase.rpc("factory_records", { p_factory: id }),
     supabase.from("factory_certificates").select("id, kind, name, cert_no, valid_until, path, file_name, status, status_note, from_factory")
       .eq("factory_id", id).is("removed_at", null).order("name").order("created_at"),
@@ -51,6 +54,9 @@ export default async function FactoryRecordPage({ params }: PageProps<"/factorie
     // Its audits (0146), newest first. Taken-back ones stay on the audit's own page only.
     supabase.from("factory_audits").select("id, ref_no, audit_on, score, recommendation, decision, decided_at, trial_cap, flags, superseded_by")
       .eq("factory_id", id).is("cancelled_at", null).order("audit_on", { ascending: false }).order("created_at", { ascending: false }).limit(10),
+    // The owner's acceptance with papers pending (0151), if one is open.
+    supabase.from("factory_kyc_waivers").select("id, factory_id, reason, until_on, missing, granted_by, granted_at, ended_at, ended_how")
+      .eq("factory_id", id).is("ended_at", null).limit(1),
   ]);
   const fac = (facRow ?? {}) as Record<string, string | number | boolean | null>;
   const gaps = ((gapRows ?? []) as Gaps[])[0] ?? { factory_id: id, missing: [], total: 15 };
@@ -109,6 +115,8 @@ export default async function FactoryRecordPage({ params }: PageProps<"/factorie
   const canAudit = AUDITORS.includes(me?.role ?? "");
   const canLink = ["owner", "manager", "merchandiser", "accounts"].includes(me?.role ?? "");
   const since = f.since ? day(f.since).replace(/^\d+ /, "") : null;
+  const waiver = waiverState((waiverRows ?? []) as Waiver[], id, today);
+  const grantor = waiver.kind === "active" ? (await loadTeam()).find((m) => m.user_id === waiver.w.granted_by) : undefined;
 
   return (
     <>
@@ -137,7 +145,8 @@ export default async function FactoryRecordPage({ params }: PageProps<"/factorie
         extras={editsOrders ? { name: str("name") || (f.name ?? ""), notes: str("notes"), active: fac.active !== false } : undefined}
         maskedAccount={!seesBank && fac.bank_account ? maskAccount(String(fac.bank_account)) : undefined} bankChangedAt={str("bank_changed_at") || null}
         ask={canLink ? <FactoryLink factoryId={id} name={f.name ?? ""} phone={str("whatsapp") || str("phone") || null} email={str("email") || null} missing={gaps.missing} seePage={false} /> : null}
-        actions={{ save: saveDetails.bind(null, id), savePaper: savePaper.bind(null, id), checkPaper: checkCert.bind(null, id) }} />
+        actions={{ save: saveDetails.bind(null, id), savePaper: savePaper.bind(null, id), checkPaper: checkCert.bind(null, id) }}
+        waiver={{ accepted: waiver.kind === "active", node: <KycWaiver factoryId={id} factory={f.name ?? "the factory"} state={waiver} owner={me?.role === "owner"} by={grantor ? personName(grantor) : undefined} /> }} />
 
       <section className="kpis" aria-label="Its record">
         <Kpi label="Steps on time" value={r.onTime} unit="%" tone={r.onTime != null && r.onTime < 70 ? "warn" : ""}

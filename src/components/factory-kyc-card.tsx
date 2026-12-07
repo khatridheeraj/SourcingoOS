@@ -44,10 +44,13 @@ const W = {
 // A factory's details and papers in one place, with how complete they are and what is still missing: on the team's
 // factory page and in the factory's own panel. What is missing comes from factory_gaps() in the database.
 // checks: filled-in details that look wrong (factoryChecks() in lib/factory-checks.ts); the team's page only.
-export function FactoryKycCard({ details, extras, gaps, papers, folder, mode, lang = "en", canEdit, today, maskedAccount, bankChangedAt, ask, openAtStart, actions, checks = [] }: {
+export function FactoryKycCard({ details, extras, gaps, papers, folder, mode, lang = "en", canEdit, today, maskedAccount, bankChangedAt, ask, openAtStart, actions, checks = [], waiver }: {
   details: Kyc; extras?: TeamExtras; gaps: { missing: string[]; total: number }; papers: PaperRow[]; folder: string;
   mode: "team" | "factory"; lang?: Lang; canEdit: boolean; today: string; maskedAccount?: string; bankChangedAt?: string | null;
   ask?: React.ReactNode; openAtStart?: boolean; checks?: string[];
+  // The owner's acceptance with papers pending (0151), team page only: drawn under the missing list. accepted: it
+  // holds today, so the line under the title doesn't say POs are stopped.
+  waiver?: { node: React.ReactNode; accepted: boolean };
   actions: { save: (k: Partial<Kyc>, x?: TeamExtras) => Result; savePaper: (p: PaperInput) => Promise<{ error?: string }>; checkPaper?: (id: string, ok: boolean, note: string) => Promise<{ error?: string }> };
 }) {
   const w = mode === "team" ? W.en : lang === "hi" ? W.hi : { ...W.en, ...FACTORY_EN };
@@ -90,7 +93,7 @@ export function FactoryKycCard({ details, extras, gaps, papers, folder, mode, la
             {ready ? <span className="chip ok">{w.ready}</span> : <span className="chip warn">{w.missing(missing.length)}</span>}
             {mode === "team" && checks.length > 0 && <span className="chip warn">Check {checks.length === 1 ? "1 detail" : `${checks.length} details`}</span>}
           </div>
-          <p className="muted text-[13px]">{ready ? w.readySub : w.missingSub}</p>
+          <p className="muted text-[13px]">{ready ? w.readySub : waiver?.accepted ? "The owner accepted it with these pending: its POs can go ahead." : w.missingSub}</p>
         </div>
       </div>
       {!ready && (
@@ -98,6 +101,7 @@ export function FactoryKycCard({ details, extras, gaps, papers, folder, mode, la
           {missing.map((m) => <li key={m}>{mode === "factory" && lang === "hi" ? HI_MISSING[m] ?? m : m}</li>)}
         </ul>
       )}
+      {!ready && mode === "team" && waiver?.node}
       {mode === "team" && checks.length > 0 && (
         <div className="warnbox" role="status">
           <b>{checks.length === 1 ? "One detail looks wrong." : `${checks.length} details look wrong.`}</b> They don&apos;t stop a PO, but they would send work or money the wrong way. Check them with the factory and fix them here.

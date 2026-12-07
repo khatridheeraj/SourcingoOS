@@ -27,6 +27,7 @@ The owner changes a person's role and switches on Team. Four switches exist: **M
 | Factory details and papers (GSTIN, PAN, bank, GST/PAN/cheque/agreement); full bank account needs Money | Change | Change | Change | Change | Change | No | No | Own, papers wait for our check |
 | Factory audits (SG-FAR): write one with photos taken in the app, tick corrective actions done | Write | Write | Write | Write | See | Write | No | Own result and actions with dates only (never the score, checkpoints or remarks) |
 | Decide on a factory audit (approved, with conditions and a trial cap, not approved) | Yes | No | No | No | No | No | No | No |
+| Accept a factory with details or papers pending (15 days, or until they are in), extend it, take it back | Yes | See it | See it | See it | See it | No | No | No |
 | Take a factory audit back (with a reason; its verification goes with it) | Yes | Its writer | Its writer | Its writer | No | Its writer | No | No |
 | Factories > Onboarding (stage of every factory, days waiting, re-audits due) | Yes | Yes | Yes | Yes | Yes | No | No | No |
 | Week and Team reports | Yes | Yes | No | No | No | No | No | No |

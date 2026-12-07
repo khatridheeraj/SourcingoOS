@@ -1,4 +1,6 @@
 import { deliveryByLine } from "@/lib/lots";
+import { KycWaiver } from "@/components/kyc-waiver";
+import { type Waiver, waiverState, waiverWhen } from "@/lib/factory-waiver";
 import Link from "next/link";
 import type { Gaps } from "@/lib/factory-kyc";
 import { FactoryLink } from "@/app/(app)/factories/factory-link";
@@ -63,7 +65,7 @@ export default async function FactoryPoPage({ params }: PageProps<"/orders/[id]/
   const lines = ((o.order_lines ?? []) as Line[]).filter((l) => l.factory_id === factoryId).sort((a, b) => a.position - b.position);
   if (!lines.length) notFound();
   const photoPaths = lines.map((l) => l.photo_path).filter(Boolean) as string[];
-  const [{ data: stages }, { data: terms }, { data: signed }, { data: ledger }, { data: poNoRpc }, { data: blocker }, { data: token }, { data: relBlock }, { data: sendBlock }, team, { data: gapRows }] = await Promise.all([
+  const [{ data: stages }, { data: terms }, { data: signed }, { data: ledger }, { data: poNoRpc }, { data: blocker }, { data: token }, { data: relBlock }, { data: sendBlock }, team, { data: gapRows }, { data: waiverRows }] = await Promise.all([
     supabase.from("line_stages").select("line_id, stage, planned_on, not_needed").in("line_id", lines.map((l) => l.id)).in("stage", [...new Set([...KEY_STEPS, ...FABRIC_KEY_STEPS].map((s) => s.key))]),
     // Payment terms are kept per Tally ledger and only Accounts and the owner can read them; everyone else sees the usual 60 days.
     f.tally_ledger ? supabase.from("supplier_terms").select("days").eq("ledger", f.tally_ledger).maybeSingle() : Promise.resolve({ data: null }),
@@ -79,7 +81,11 @@ export default async function FactoryPoPage({ params }: PageProps<"/orders/[id]/
     loadTeam(),
     // The factory's own details and papers (0135): a PO can't go for approval until nothing is missing.
     supabase.rpc("factory_gaps", { p_factory: factoryId }),
+    // The owner's acceptance with papers pending (0151): while it holds, the PO goes ahead with them missing.
+    supabase.from("factory_kyc_waivers").select("id, factory_id, reason, until_on, missing, granted_by, granted_at, ended_at, ended_how")
+      .eq("factory_id", factoryId).is("ended_at", null).limit(1),
   ]);
+  const waiver = waiverState((waiverRows ?? []) as Waiver[], factoryId, todayIST());
   const kycMissing = (((gapRows ?? []) as Gaps[])[0]?.missing) ?? [];
   const photoOf = new Map((signed ?? []).filter((s) => s.signedUrl).map((s) => [s.path, s.signedUrl]));
 
@@ -143,11 +149,16 @@ export default async function FactoryPoPage({ params }: PageProps<"/orders/[id]/
       )}
       {!released && kycMissing.length > 0 && (
         <div className="warnbox no-print stack gap-2" role="status">
-          <div><b>{f.name} isn&apos;t ready for POs yet.</b> Missing: {kycMissing.join(", ")}. The PO can be sent for approval once these are in.</div>
+          {waiver.kind === "active" ? (
+            <div><b>The owner accepted {f.name} with papers pending, {waiverWhen(waiver)}.</b> Missing: {kycMissing.join(", ")}. The PO can go ahead; collect these meanwhile.</div>
+          ) : (
+            <div><b>{f.name} isn&apos;t ready for POs yet.</b> Missing: {kycMissing.join(", ")}. The PO can be sent for approval once these are in{isOwner ? ", or once you accept the factory with them pending" : ""}.</div>
+          )}
           <div className="row">
             <Link className="btn sm primary" href={`/factories/${factoryId}#details`}>Fill them in</Link>
             <FactoryLink factoryId={factoryId} name={f.name} phone={f.phone} email={f.email} missing={kycMissing} seePage={false} />
           </div>
+          {isOwner && waiver.kind !== "active" && <KycWaiver factoryId={factoryId} factory={f.name} state={waiver} owner />}
         </div>
       )}
       {!accepted && checks.length > 0 && (

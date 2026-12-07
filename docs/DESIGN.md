@@ -64,6 +64,10 @@ These rules keep every screen consistent. Every change follows them, including t
 - **Factory details and papers** (`supabase/migrations/0135_factory_kyc.sql`): `factory_gaps()` alone decides what a factory still
   owes and "Ready for POs"; a factory PO can't be sent for approval or released until it is empty. Add factory takes every detail;
   the factory page and the factory's own panel show `FactoryKycCard`, and Ask the factory sends its link with the missing list.
+  Only the owner can accept a factory with them pending (`accept_factory_pending`, `supabase/migrations/0151_factory_kyc_waiver.sql`):
+  15 days in an emergency or until they are in, with a reason. Then `factory_kyc_blocker()` lets its POs through, the missing
+  list stays on every screen, Home keeps a line until they are in (amber in the last 3 days), and the words come only from
+  `src/lib/factory-waiver.ts` (`KycWaiver` draws it). It never waives the factory's email or the audit gate.
 - **Factory onboarding and audits** (`supabase/migrations/0146_factory_audits.sql`): form > audit > owner approval >
   agreement > Ready for POs. The checklist, its critical points and the suggested result come only from `auditResult()` in
   `src/lib/factory-audit.ts` (the database recounts with the same 27 points); the stage on Factories > Onboarding comes only

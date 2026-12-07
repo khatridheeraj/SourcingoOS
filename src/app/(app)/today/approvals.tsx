@@ -6,6 +6,7 @@ import { useState, useTransition } from "react";
 import { toast } from "@/components/toast";
 import { ErrorFix } from "@/components/fix-link";
 import { AuditDecision } from "@/components/audit-decision";
+import { KycWaiver } from "@/components/kyc-waiver";
 import type { AuditResult } from "@/lib/factory-audit";
 import { releaseFactoryPo, sendBackPoLock } from "../orders/actions";
 
@@ -35,6 +36,8 @@ export type Approval = {
   checksHref?: string;
   // A factory audit: decided right here with the same form as on the audit's page.
   audit?: { factoryId: string; auditId: string; factory: string; recommendation: AuditResult; criticalNos: number };
+  // Held only on the factory's details or papers: the owner may accept the factory with them pending (0151).
+  canAccept?: boolean;
 };
 
 // Moves focus into a confirm panel when it opens (a stable ref, so it doesn't steal focus on every render).
@@ -62,7 +65,7 @@ export function Approvals({ items }: { items: Approval[] }) {
 
 function Row({ a }: { a: Approval }) {
   const router = useRouter();
-  const [mode, setMode] = useState<"" | "approve" | "back" | "decide">("");
+  const [mode, setMode] = useState<"" | "approve" | "back" | "decide" | "accept">("");
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
@@ -95,6 +98,7 @@ function Row({ a }: { a: Approval }) {
         ) : a.fix ? mode === "" && (
           <>
             <button type="button" className="btn sm" onClick={() => setMode("back")}>Send back</button>
+            {a.canAccept && <button type="button" className="btn sm" onClick={() => setMode("accept")}>Accept pending</button>}
             <Link href={a.fix.href} className="btn sm accent">{a.fix.label}</Link>
           </>
         ) : a.kind === "email" || a.blocker ? (
@@ -109,6 +113,12 @@ function Row({ a }: { a: Approval }) {
       {mode === "decide" && a.audit && (
         <div className="appr-confirm">
           <AuditDecision {...a.audit} compact onDone={() => setMode("")} />
+        </div>
+      )}
+      {mode === "accept" && a.factoryId && (
+        <div className="appr-confirm">
+          <p className="m-0 text-[13px]">{a.factoryName}&apos;s details and papers aren&apos;t complete. You can accept it with them pending; the team still collects them.</p>
+          <KycWaiver factoryId={a.factoryId} factory={a.factoryName ?? "the factory"} state={{ kind: "none" }} owner compact onDone={() => setMode("")} />
         </div>
       )}
       {mode === "approve" && a.orderId && a.factoryId && (
