@@ -18,7 +18,8 @@ import { reserveReportRef, saveQcReport } from "../../../qc-reports/actions";
 import type { ReportStyle } from "../../../qc-reports/data";
 import type { QcFile } from "../../actions";
 
-const draftKey = (orderId: string) => `sourcingo:inspection-draft:${orderId}`;
+// One draft per style and type of check, so opening another style never brings back this one's numbers.
+const draftKey = (orderId: string, lineId: string, kind: string) => `sourcingo:inspection-draft:${orderId}:${lineId}:${kind}`;
 const num = (n: number | null) => (n == null ? "" : String(n));
 type Row = { defect: string; critical: string; major: string; minor: string };
 const toLine = (r: Row): DefectLine => ({ defect: r.defect, critical: intIn(r.critical) || 0, major: intIn(r.major) || 0, minor: intIn(r.minor) || 0 });
@@ -60,28 +61,40 @@ export function InspectionForm({ orderId, orderNo, poNo, companyId, company, buy
     if (s) { setColour(s.colour); setPoQty(num(s.qty)); setCutQty(num(s.cut)); setPackedQty(num(s.packed)); }
   }
 
-  // An unsaved draft stays on this phone until the report is saved.
+  // An unsaved draft stays on this phone until the report is saved. It is kept only once something is typed,
+  // under the style and type this report was opened for.
+  const key = draftKey(orderId, startLine, startKind);
   const [restored, setRestored] = useState(false);
+  const [blank, setBlank] = useState("");
+  const [wasDraft, setWasDraft] = useState(false);
   useEffect(() => {
     try {
-      const d = JSON.parse(localStorage.getItem(draftKey(orderId)) ?? "null");
+      const d = JSON.parse(localStorage.getItem(key) ?? "null");
       if (d && d.v === 1) {
         /* eslint-disable react-hooks/set-state-in-effect -- reading this phone's saved draft once, after the page is up */
         if (styles.some((s) => s.id === d.lineId)) setLineId(d.lineId);
         setKind(d.kind); setColour(d.colour); setPoQty(d.poQty); setFabricIssued(d.fabricIssued); setFabricAvg(d.fabricAvg); setCutQty(d.cutQty);
         setPackedQty(d.packedQty); setInspectedQty(d.inspectedQty); setAql(d.aql); setRows(d.rows); setChecklist(d.checklist); setMeasures(d.measures);
         setComments(d.comments); setVerdict(d.verdict); setFactoryRep(d.factoryRep);
+        setWasDraft(true);
         /* eslint-enable react-hooks/set-state-in-effect */
       }
     } catch { /* no saved draft */ }
     setRestored(true);
-  }, [orderId, styles]);
+  }, [key, styles]);
   const draft = { v: 1, lineId, kind, colour, poQty, fabricIssued, fabricAvg, cutQty, packedQty, inspectedQty, aql, rows, checklist, measures, comments, verdict, factoryRep };
   const draftJson = JSON.stringify(draft);
   useEffect(() => {
     if (!restored) return;
-    try { localStorage.setItem(draftKey(orderId), draftJson); } catch { /* storage off: no draft kept */ }
-  }, [restored, orderId, draftJson]);
+    // The form as it opened is not a draft: remember it, and keep only what differs from it.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- first render after the draft check
+    if (!blank) { setBlank(draftJson); if (!wasDraft) return; }
+    try { if (draftJson === blank && !wasDraft) localStorage.removeItem(key); else localStorage.setItem(key, draftJson); } catch { /* storage off: no draft kept */ }
+  }, [restored, key, draftJson, blank, wasDraft]);
+  function startAgain() {
+    try { localStorage.removeItem(key); } catch { /* nothing kept */ }
+    window.location.reload();
+  }
 
   const defects = rows.filter((r) => r.defect.trim() || intIn(r.critical) || intIn(r.major) || intIn(r.minor)).map(toLine);
   const measurements: Measurement[] = measures.map((m) => ({ point: m.point, spec: m.spec, tol: m.tol, readings: m.readings.split(",").map((x) => x.trim()).filter(Boolean).slice(0, 8) }));
@@ -145,7 +158,7 @@ export function InspectionForm({ orderId, orderNo, poNo, companyId, company, buy
           } });
         if (res.error) { setErr(res.error); return; }
         downloadPdf(bytes, name);
-        try { localStorage.removeItem(draftKey(orderId)); } catch { /* nothing kept */ }
+        try { localStorage.removeItem(key); } catch { /* nothing kept */ }
         toast(`${d.refNo} saved on ${style.style} and downloaded.`, "ok");
         router.push(res.id ? `/qc-reports/${res.id}` : `/orders/${orderId}#qc`);
         router.refresh();
@@ -165,6 +178,12 @@ export function InspectionForm({ orderId, orderNo, poNo, companyId, company, buy
 
   return (
     <div className="flex flex-col gap-4">
+      {wasDraft && (
+        <p className="warnbox flex flex-wrap items-center justify-between gap-2" role="status">
+          <span>Your unsaved report for this style is back, as you left it on this phone.</span>
+          <button type="button" className="btn sm" onClick={startAgain} disabled={pending}>Start again</button>
+        </p>
+      )}
       <section className="card" aria-labelledby="ir-1">
         <header className="card-h"><div><h2 id="ir-1">1 · Inspection</h2></div></header>
         <div className="flex flex-col gap-4 p-4">

@@ -374,7 +374,7 @@ export function OrderStyles({ orderId, orderNo, companyId, open, canEdit, canDon
             </div>
             <label className="step-f"><span>Target</span>
               {/* No upper limit: when the PO target date has passed, capping the picker left only past dates. A late target is flagged instead. */}
-              <input className="inp" type="date" value={c.planned_on} disabled={!editable || locked}
+              <input className="inp" type="date" min="2020-01-01" value={c.planned_on} disabled={!editable || locked}
                 title={locked ? "Locked since the PO was released. Only the owner can move it, with a reason." : undefined}
                 aria-label={`${l.style} ${s.label} target`}
                 onChange={(e) => set(l.id, s.key, { planned_on: e.target.value })} />
@@ -392,7 +392,7 @@ export function OrderStyles({ orderId, orderNo, companyId, open, canEdit, canDon
             </label>
             {released ? (
               <div className="step-f"><span>Done</span>
-                <input className="inp" type="date" value={c.done_on} max={today} disabled={!doneEditable}
+                <input className="inp" type="date" min="2020-01-01" value={c.done_on} max={today} disabled={!doneEditable}
                   aria-label={`${l.style} ${s.label} done`} title="The day it was finished: today or earlier"
                   onChange={(e) => set(l.id, s.key, { done_on: e.target.value })} />
                 {doneEditable && needsProof({ stage: s.key, done_on: c.done_on, not_needed: c.not_needed, was: initial[key(l.id, s.key)] ?? blank }) && (

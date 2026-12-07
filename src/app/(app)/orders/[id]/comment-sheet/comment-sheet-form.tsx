@@ -14,7 +14,8 @@ import type { ReportStyle } from "../../../qc-reports/data";
 import type { QcFile } from "../../actions";
 
 // What the inspector typed stays on this phone until the sheet is saved, so a call or a lost signal loses nothing.
-const draftKey = (orderId: string) => `sourcingo:sheet-draft:${orderId}`;
+// One draft per style, so opening another style never brings back this one's notes.
+const draftKey = (orderId: string, lineId: string) => `sourcingo:sheet-draft:${orderId}:${lineId}`;
 
 export function CommentSheetForm({ orderId, orderNo, companyId, company, buyer, styles, startLine, today, checkedBy }: {
   orderId: string; orderNo: string; companyId: string; company: CompanyHead; buyer: string; styles: ReportStyle[]; startLine: string; today: string; checkedBy: string;
@@ -41,19 +42,19 @@ export function CommentSheetForm({ orderId, orderNo, companyId, company, buyer, 
   const [restored, setRestored] = useState(false);
   useEffect(() => {
     try {
-      const d = JSON.parse(localStorage.getItem(draftKey(orderId)) ?? "null");
+      const d = JSON.parse(localStorage.getItem(draftKey(orderId, startLine)) ?? "null");
       // eslint-disable-next-line react-hooks/set-state-in-effect -- reading this phone's saved draft once, after the page is up
       if (d && typeof d.notes === "string") { setNotes(d.notes); if (Array.isArray(d.rows)) setRows(d.rows); if (d.summary) setSummary(d.summary); if (d.lineId && styles.some((s) => s.id === d.lineId)) setLineId(d.lineId); if (d.stage) setStage(d.stage); if (d.size) setSize(d.size); if (d.verdict) setVerdict(d.verdict); if (d.nextStep) setNextStep(d.nextStep); }
     } catch { /* no saved draft */ }
     setRestored(true);
-  }, [orderId, styles]);
+  }, [orderId, startLine, styles]);
   useEffect(() => {
     if (!restored) return;
     try {
-      if (!notes.trim() && !rows.length) localStorage.removeItem(draftKey(orderId));
-      else localStorage.setItem(draftKey(orderId), JSON.stringify({ notes, rows, summary, lineId, stage, size, verdict, nextStep }));
+      if (!notes.trim() && !rows.length) localStorage.removeItem(draftKey(orderId, startLine));
+      else localStorage.setItem(draftKey(orderId, startLine), JSON.stringify({ notes, rows, summary, lineId, stage, size, verdict, nextStep }));
     } catch { /* storage full or off: the draft just isn't kept */ }
-  }, [restored, orderId, notes, rows, summary, lineId, stage, size, verdict, nextStep]);
+  }, [restored, orderId, startLine, notes, rows, summary, lineId, stage, size, verdict, nextStep]);
 
   const data: SheetData = {
     refNo: "", date: on, buyer, style: style ? `${style.style}${style.colour ? ` · ${style.colour}` : ""}` : "", factory: style?.factory ?? "", stage, size,
@@ -115,7 +116,7 @@ export function CommentSheetForm({ orderId, orderNo, companyId, company, buyer, 
             body: { stage: d.stage, size: d.size, next_step: d.nextStep, rows: d.rows, photos: paths.map((path, i) => ({ path, caption: captions[photos[i].url] ?? "" })) } });
         if (res.error) { setErr(res.error); return; }
         downloadPdf(bytes, name);
-        try { localStorage.removeItem(draftKey(orderId)); } catch { /* nothing kept */ }
+        try { localStorage.removeItem(draftKey(orderId, startLine)); } catch { /* nothing kept */ }
         toast(`${d.refNo} saved on ${style.style} and downloaded.`, "ok");
         router.push(res.id ? `/qc-reports/${res.id}` : `/orders/${orderId}#qc`);
         router.refresh();
