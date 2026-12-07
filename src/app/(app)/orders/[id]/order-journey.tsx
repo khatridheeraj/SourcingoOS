@@ -4,6 +4,7 @@ import { openOrderSheet } from "@/components/order-sheet";
 import { openQcSheet } from "@/components/qc-sheet";
 import { openVisit } from "@/components/visit-sheet";
 import { areaOf, type Journey, STAGES, stageIndex } from "@/lib/journey";
+import Link from "next/link";
 import { MarkShipped } from "../mark-shipped";
 
 // The top of every order: the road from buyer PO to shipped, and one clear next step with its button.
@@ -50,6 +51,8 @@ export function OrderJourney({ orderId, orderNo, j, canEdit, canRecordQc, shipBl
         <div className="jr-acts">
           {a.kind === "ship" ? (
             <MarkShipped orderId={orderId} orderNo={orderNo} blocked={shipBlocker} />
+          ) : a.kind === "link" ? (
+            <Link className="btn primary jr-btn" href={a.href}>{j.next.label}</Link>
           ) : a.kind !== "none" && (
             <button type="button" className="btn primary jr-btn" onClick={act}>{j.next.label}</button>
           )}

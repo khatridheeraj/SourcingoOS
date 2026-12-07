@@ -43,10 +43,11 @@ const W = {
 
 // A factory's details and papers in one place, with how complete they are and what is still missing: on the team's
 // factory page and in the factory's own panel. What is missing comes from factory_gaps() in the database.
-export function FactoryKycCard({ details, extras, gaps, papers, folder, mode, lang = "en", canEdit, today, maskedAccount, bankChangedAt, ask, openAtStart, actions }: {
+// checks: filled-in details that look wrong (factoryChecks() in lib/factory-checks.ts); the team's page only.
+export function FactoryKycCard({ details, extras, gaps, papers, folder, mode, lang = "en", canEdit, today, maskedAccount, bankChangedAt, ask, openAtStart, actions, checks = [] }: {
   details: Kyc; extras?: TeamExtras; gaps: { missing: string[]; total: number }; papers: PaperRow[]; folder: string;
   mode: "team" | "factory"; lang?: Lang; canEdit: boolean; today: string; maskedAccount?: string; bankChangedAt?: string | null;
-  ask?: React.ReactNode; openAtStart?: boolean;
+  ask?: React.ReactNode; openAtStart?: boolean; checks?: string[];
   actions: { save: (k: Partial<Kyc>, x?: TeamExtras) => Result; savePaper: (p: PaperInput) => Promise<{ error?: string }>; checkPaper?: (id: string, ok: boolean, note: string) => Promise<{ error?: string }> };
 }) {
   const w = mode === "team" ? W.en : lang === "hi" ? W.hi : { ...W.en, ...FACTORY_EN };
@@ -87,6 +88,7 @@ export function FactoryKycCard({ details, extras, gaps, papers, folder, mode, la
           <div className="row gap-2">
             <h2 id="kyc-h" className="font-bold">{w.title}</h2>
             {ready ? <span className="chip ok">{w.ready}</span> : <span className="chip warn">{w.missing(missing.length)}</span>}
+            {mode === "team" && checks.length > 0 && <span className="chip warn">Check {checks.length === 1 ? "1 detail" : `${checks.length} details`}</span>}
           </div>
           <p className="muted text-[13px]">{ready ? w.readySub : w.missingSub}</p>
         </div>
@@ -95,6 +97,12 @@ export function FactoryKycCard({ details, extras, gaps, papers, folder, mode, la
         <ul className="kyc-missing" aria-label="Missing">
           {missing.map((m) => <li key={m}>{mode === "factory" && lang === "hi" ? HI_MISSING[m] ?? m : m}</li>)}
         </ul>
+      )}
+      {mode === "team" && checks.length > 0 && (
+        <div className="warnbox" role="status">
+          <b>{checks.length === 1 ? "One detail looks wrong." : `${checks.length} details look wrong.`}</b> They don&apos;t stop a PO, but they would send work or money the wrong way. Check them with the factory and fix them here.
+          <ul className="kyc-checks">{checks.map((c) => <li key={c}>{c}</li>)}</ul>
+        </div>
       )}
       {mode === "team" && bankChangedAt && <div className="warnbox" role="status">{w.bankMoved(day(bankChangedAt.slice(0, 10)))}</div>}
       {canEdit && !editing && (
@@ -108,7 +116,7 @@ export function FactoryKycCard({ details, extras, gaps, papers, folder, mode, la
       {editing ? (
         <FactoryDetailsForm initial={details} extras={extras} mode={mode} lang={lang} maskedAccount={maskedAccount}
           onSave={actions.save} onDone={() => { setEditing(false); router.refresh(); }} />
-      ) : ready ? (
+      ) : ready && !(mode === "team" && checks.length) ? (
         <details className="kyc-more">
           <summary>{w.show}</summary>
           <div className="stack mt-3">{factsList}{papersList}</div>

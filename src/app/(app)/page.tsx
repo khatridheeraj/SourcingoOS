@@ -16,6 +16,7 @@ import { type DeletedPo, DeletedPos } from "./orders/deleted-pos";
 import { PageTabs } from "@/components/page-tabs";
 import { ORDER_TABS } from "@/lib/page-groups";
 import { isPartner, type Role } from "@/lib/auth-roles";
+import { fixFor } from "@/lib/blocker-fix";
 
 const TABS = [
   { key: "open", label: "Open" },
@@ -118,6 +119,21 @@ export default async function OrdersPage({ searchParams }: PageProps<"/">) {
   const factoryName = (id: string) => factories.find((f) => f.id === id)?.name ?? "This factory";
   const progressOf = (o: { order_lines: { id: string; factory_id: string | null }[] | null; ship_date: string | null; revised_ship_date: string | null }) =>
     styleProgress((o.order_lines ?? []).map((l) => l.id), steps ?? [], dueDate(o), today, paceLookup(pace, o.order_lines ?? [], factoryName));
+  // A factory PO sent for approval that can't be approved yet says why, here as on the order page, instead of "Waiting".
+  type FPo = { order_id: string; factory_id: string; released_at: string | null; lock_requested_at: string | null };
+  const asked = prices ? (fpos as FPo[]).filter((p) => p.lock_requested_at && !p.released_at && openIds.includes(p.order_id)) : [];
+  const askedWhy = new Map(await Promise.all(asked.map(async (p) => {
+    const [{ data: r }, { data: s }] = await Promise.all([
+      supabase.rpc("release_blocker", { p_order: p.order_id, p_factory: p.factory_id }),
+      supabase.rpc("po_send_blocker", { p_order: p.order_id, p_factory: p.factory_id }),
+    ]);
+    const why = ((r as string | null) || (s as string | null)) ?? null;
+    return [`${p.order_id}:${p.factory_id}`, why] as const;
+  })));
+  const blockFor = (orderId: string, fid: string | null) => {
+    const why = fid ? askedWhy.get(`${orderId}:${fid}`) ?? null : null;
+    return { blocker: why, fix: why ? fixFor(why, orderId, fid) : null };
+  };
   const journeyOf = (o: { id: string; status: string; stage: string | null; closed_short_at: string | null; ship_date: string | null; revised_ship_date: string | null }, lines: Line[]) => {
     const ids = new Set(lines.map((l) => l.id));
     const fs = [...new Set(lines.map((l) => l.factory_id))];
@@ -128,7 +144,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/">) {
     // Each style on its own, so a late style at one factory isn't hidden behind another still waiting for its factory.
     const states = styleStates(lines.map((l) => ({ id: l.id, style: l.style, factoryId: l.factory_id, hasRate: l.factory_rate != null, shipDate: l.ship_date ?? null })),
       { status: o.status, due: dueDate(o), hasBuyerPo: prices && withPo != null ? hasPo.has(o.id) : null, packedAll: stageReached(o.stage, "packed"), closedShort: !!o.closed_short_at,
-        pos: pos.map((p) => ({ factoryId: p.factory_id, released: !!p.released_at, lockRequested: !!p.lock_requested_at })) },
+        pos: pos.map((p) => ({ factoryId: p.factory_id, released: !!p.released_at, lockRequested: !!p.lock_requested_at, ...blockFor(o.id, p.factory_id) })) },
       { role: me?.role, today, steps: st, finalQc, ship: shipRows.filter((r) => ids.has(r.line_id)), dispatch: prices,
         samples: count(smp as { order_id: string; line_id: string }[]), updates: count(ups as { order_id: string; line_id: string }[]) });
     return orderFromStyles(journey({
@@ -136,7 +152,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/">) {
       lines: lines.map((l) => ({ factoryId: l.factory_id, hasRate: l.factory_rate != null })),
       groups: fs.map((f) => {
         const po = (fpos as { order_id: string; factory_id: string; released_at: string | null; lock_requested_at: string | null }[]).find((p) => p.order_id === o.id && p.factory_id === f);
-        return { factoryId: f, released: !!po?.released_at, lockRequested: !!po?.lock_requested_at };
+        return { factoryId: f, released: !!po?.released_at, lockRequested: !!po?.lock_requested_at, ...blockFor(o.id, f) };
       }),
       hasBuyerPo: prices && withPo != null ? hasPo.has(o.id) : null,
       steps: st.map((r) => ({ stage: r.stage, planned: r.planned_on, done: r.done_on })),

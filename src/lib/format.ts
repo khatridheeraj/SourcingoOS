@@ -112,3 +112,8 @@ export const TNA_STEPS: { key: string; label: string; qc?: string[]; required?: 
   { key: "final_qc", label: "Final QC", qc: ["final", "recheck"], required: true },
   { key: "ex_factory", label: "Ex-factory", required: true },
 ];
+
+// "Kkora's", but "Shree Test Exports'" for a name that ends in s.
+export const poss = (name: string) => (/s$/i.test(name.trim()) ? `${name.trim()}'` : `${name.trim()}'s`);
+// The day (YYYY-MM-DD) a moment fell on in India.
+export const istDay = (ts: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date(ts));

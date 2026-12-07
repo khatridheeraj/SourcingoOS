@@ -68,8 +68,14 @@ export async function loadQuick(orderId: string): Promise<{ error?: string; orde
   }
   // A plan waiting for approval can have changed since it was sent: say what stops it, so nobody presses a button that fails.
   await Promise.all(groups.filter((g) => g.factoryId && g.lockRequestedAt && !g.released).map(async (g) => {
-    const { data } = await supabase.rpc("release_blocker", { p_order: orderId, p_factory: g.factoryId });
-    g.blocker = friendly({ message: str(data) });
+    // The plan (release_blocker) first, then the factory itself: its details and papers, its audit (po_send_blocker).
+    // A PO sent before a newer rule went live is stopped only by the second (7 Dec 2026, SO-0025).
+    const [{ data: r }, { data: s }] = await Promise.all([
+      supabase.rpc("release_blocker", { p_order: orderId, p_factory: g.factoryId }),
+      supabase.rpc("po_send_blocker", { p_order: orderId, p_factory: g.factoryId }),
+    ]);
+    const why = str(r) || str(s);
+    g.blocker = why ? friendly({ message: why }) : undefined;
   }));
   const owner = team.find((m) => m.role === "owner" && m.active);
   const b = buyers.find((x) => x.id === o.buyer_id);

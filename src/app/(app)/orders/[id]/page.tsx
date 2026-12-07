@@ -6,6 +6,7 @@ import { can, canEditOrders, canEnterDone, canRecordQc, getMe } from "@/lib/auth
 import { fetchAll } from "@/lib/fetch-all";
 import { day, dayAt, dayAtNear, dayTimeNear, dayNear, money, moneyShort, qty, qtyTotal, qtyU, unitOf, unitOfAll, SHIP_QC, stageReached, STATUS, TNA_STEPS, todayIST, nowMs } from "@/lib/format";
 import { areaOf, journey, shipClock } from "@/lib/journey";
+import { fixFor } from "@/lib/blocker-fix";
 import { fileNamesStyle, styleKey } from "@/lib/po-match";
 import { Outlook, PhotoStack, ShipClock } from "@/components/order-ui";
 import { StyleCounts, StyleRows } from "@/components/style-rows";
@@ -375,12 +376,29 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
     factoryDays: Math.min(...lines.map((l) => terms.factoryDays(l.factory_id ?? null))),
   } : null;
   const outlook = fc ? { level: (fc.daysLate > 0 ? "risk" : fc.slip > 0 ? "behind" : "ok") as "ok" | "behind" | "risk", daysLate: fc.daysLate } : null;
+  // What stops each factory PO that isn't out yet, from the database: the next step says it with its fix, so nobody
+  // finds out at the end of a sheet, and a PO sent for approval never reads as plain "waiting" when it can't be approved.
+  const blockOf = new Map<string, string>();
+  if (o.status === "open" && canEdit) {
+    await Promise.all(groups.filter((g) => g.factoryId && !g.releasedAt).map(async (g) => {
+      const [{ data: r }, { data: s }] = await Promise.all([
+        g.lockRequestedAt ? supabase.rpc("release_blocker", { p_order: id, p_factory: g.factoryId! }) : Promise.resolve({ data: null }),
+        supabase.rpc("po_send_blocker", { p_order: id, p_factory: g.factoryId! }),
+      ]);
+      const why = (r as string | null) || (s as string | null);
+      if (why) blockOf.set(g.factoryId!, why);
+    }));
+  }
+  const blockFor = (fid: string | null) => {
+    const why = fid ? blockOf.get(fid) ?? null : null;
+    return { blocker: why, fix: why ? fixFor(why, id, fid) : null };
+  };
   // The road from buyer PO to shipped, and the one next step on it.
   const lineIds = new Set(lines.map((l) => l.id));
   const j = journey({
     status: o.status, role: me?.role,
     lines: lines.map((l) => ({ factoryId: l.factory_id ?? null, hasRate: l.factory_rate != null })),
-    groups: groups.map((g) => ({ factoryId: g.factoryId, released: !!g.releasedAt, lockRequested: !!g.lockRequestedAt })),
+    groups: groups.map((g) => ({ factoryId: g.factoryId, released: !!g.releasedAt, lockRequested: !!g.lockRequestedAt, ...blockFor(g.factoryId) })),
     hasBuyerPo: canEdit ? hasBuyerPo : null,
     buyerDetails: seeBuyers,
     steps: stageRows.filter((r) => lineIds.has(r.line_id) && !r.not_needed).map((r) => ({ stage: r.stage, planned: r.planned_on, done: r.done_on })),
@@ -404,7 +422,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
     lines.map((l) => ({ id: l.id, style: l.style, factoryId: l.factory_id ?? null, hasRate: l.factory_rate != null, shipDate: l.ship_date ?? null })),
     {
       status: o.status, due: due ?? null, hasBuyerPo: canEdit ? hasBuyerPo : null,
-      pos: (factoryPos ?? []).map((p) => ({ factoryId: p.factory_id, released: !!p.released_at, lockRequested: !!p.lock_requested_at })),
+      pos: (factoryPos ?? []).map((p) => ({ factoryId: p.factory_id, released: !!p.released_at, lockRequested: !!p.lock_requested_at, ...blockFor(p.factory_id) })),
       packedAll: stageReached(o.stage, "packed"), closedShort: !!o.closed_short_at,
     },
     {

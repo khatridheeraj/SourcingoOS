@@ -25,6 +25,8 @@ export type Action =
   | { kind: "qc" }
   | { kind: "dispatch" }
   | { kind: "ship" }
+  // Somewhere else in the app: where a blocker is fixed (the factory's details, its audit). From fixFor() in blocker-fix.ts.
+  | { kind: "link"; href: string }
   | { kind: "none" };
 
 export type Next = { title: string; detail: string; action: Action; label: string; tone: "bad" | "warn" | "info" | "ok"; who?: string };
@@ -37,7 +39,9 @@ export type JourneyInput = {
   // One entry per style.
   lines: { factoryId: string | null; hasRate: boolean }[];
   // One entry per factory on the order.
-  groups: { factoryId: string | null; released: boolean; lockRequested: boolean }[];
+  // blocker: why this factory's PO can't go for approval, or (when sent) can't be approved, from the database
+  // (release_blocker, then po_send_blocker); fix: where that is put right. Both empty when nothing stops it.
+  groups: { factoryId: string | null; released: boolean; lockRequested: boolean; blocker?: string | null; fix?: { href: string; label: string } | null }[];
   // null when this person can't see the buyer's PO files.
   hasBuyerPo: boolean | null;
   // Every step of every style still needed.
@@ -123,8 +127,13 @@ function route(j: JourneyInput): Journey {
         action: { kind: "po" }, label: "Add buyer PO", tone: "warn",
       } };
     }
+    // Something about the factory itself stops its PO (its details and papers, its audit): say so now, not at the end
+    // of the Start production sheet. Asking the factory for its dates still works meanwhile.
+    const held = firstWaiting.blocker && factoryHold(firstWaiting.blocker);
     return { ...base, stage: "plan", next: team ? {
-      title: "Start production", detail: "One sheet: the plan fills itself from the ship date, you check it, and the factory PO goes to the owner for approval.",
+      title: "Start production",
+      detail: held ? `You can ask the factory for its dates now, but its PO can't go for approval yet. ${held}`
+        : "One sheet: the plan fills itself from the ship date, you check it, and the factory PO goes to the owner for approval.",
       action: { kind: "start", factoryId: firstWaiting.factoryId ?? "" }, label: "Start production", tone: "warn",
     } : wait("Plan not set yet", "The orders team sets the plan and releases the factory PO.") };
   }
@@ -136,6 +145,17 @@ function route(j: JourneyInput): Journey {
       return { ...base, stage: "approve", next: {
         title: "Add the buyer's PO to approve", detail: "This factory PO is waiting for you, but a factory PO goes out only against the buyer's PO. Add its file first.",
         action: { kind: "po" }, label: "Add buyer PO", tone: "warn",
+      } };
+    }
+    // Sent for approval, but something stops the approval (the factory's details or audit, a photo, the plan): the
+    // reason and its fix, for the owner and the team alike, never a bare "waiting" (7 Dec 2026, SO-0025).
+    if (awaiting.blocker && team) {
+      const fix = awaiting.fix;
+      return { ...base, stage: "approve", next: {
+        title: owner ? "Can't approve the factory PO yet" : "The owner can't approve this PO yet",
+        detail: awaiting.blocker,
+        action: fix ? { kind: "link", href: fix.href } : { kind: "start", factoryId: awaiting.factoryId ?? "" },
+        label: fix?.label ?? "Open the plan", tone: "warn",
       } };
     }
     return { ...base, stage: "approve", next: owner ? {
@@ -218,6 +238,12 @@ function route(j: JourneyInput): Journey {
     detail: d.billedAll ? "Everything is billed and sent. It usually closes by itself; if it hasn't, close it here." : "Part of the order has gone. Ship the rest from Dispatch, or close it short with a reason.",
     action: d.billedAll ? { kind: "ship" } : { kind: "dispatch" }, label: d.billedAll ? "Mark shipped" : "Open dispatch", tone: "ok",
   } };
+}
+
+// The part of a blocker that is about the factory itself (its details and papers, its audit), which the orders team
+// should hear about before it plans the PO; photo, email and plan blockers are dealt with in the sheet itself.
+export function factoryHold(blocker: string): string | null {
+  return /factory's details are not complete|factory's audit|approved with conditions/i.test(blocker) ? blocker : null;
 }
 
 export const stageIndex = (k: StageKey) => (k === "done" ? STAGES.length : STAGES.findIndex((s) => s.key === k));

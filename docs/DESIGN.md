@@ -57,6 +57,16 @@ These rules keep every screen consistent. Every change follows them, including t
   time, never from EXIF. The owner decides under Your approvals; `factory_audit_blocker()` stops POs on a Not approved audit,
   on one still waiting with a Not approved recommendation or a critical No, and above the trial cap. An owner-approved audit
   is the factory's verification visit. The factory sees only its result and corrective actions; buyers see none of it.
+- **Every blocker says why, who fixes it and where** (`src/lib/blocker-fix.ts`): each sentence the database stops a
+  factory PO with gets its fix link from `fixFor()`, on the order's next step (`journey()` groups carry `blocker` and
+  `fix`), the Start production sheet, the PO page, Orders, Home and Your approvals. A PO sent for approval that can't be
+  approved never reads as plain "waiting". A new blocker sentence gets its line in `fixFor()` and its test.
+- **The PO email never promises what isn't happening** (`src/lib/po-mail.ts`): `mailStall()` decides when an approved
+  PO's email or follow-ups have stopped (3 or 6 working hours, Mon-Sat 9-21 IST); the PO page and Home then say so and
+  offer the PO link on WhatsApp. A factory's reply waiting for an answer is a To do line too.
+- **Details that look wrong** (`src/lib/factory-checks.ts`): the team's own inbox as a factory email, an email, mobile or
+  GSTIN shared by two factories, terms under 7 days, a branch as the bank name, one file as two papers or another
+  factory's paper. Shown on the factory page, the PO page and Your approvals; they never block and never change data.
 - **E-way bill only when the law asks** (`docs/EWAY-BILL.md`): the database clears a lot's e-way bill step when its invoice with
   GST is not above the limit for where it goes (`dispatch_eway_rule`, limits in `companies.eway_rules`, owner edits them on Goods).
   Screens explain it with `src/lib/eway.ts` and never decide it again.

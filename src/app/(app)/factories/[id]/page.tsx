@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { can, canEditOrders, canEnterDone, getMe } from "@/lib/auth";
 import { FactoryKycCard } from "@/components/factory-kyc-card";
+import { loadFactoryChecks } from "@/lib/factory-checks-load";
 import type { PaperRow } from "@/components/factory-papers";
 import { type Gaps, type Kyc, maskAccount } from "@/lib/factory-kyc";
 import { BUYER_SHOWS, buyerLine, factoryRecord, LEVEL_WORDS, MIN_CHECKS, MIN_SHIPMENTS, MIN_STEPS, type RecordFacts } from "@/lib/factory-record";
@@ -86,6 +87,8 @@ export default async function FactoryRecordPage({ params }: PageProps<"/factorie
     return { ...c, url: path ? urlOf.get(path) ?? null : null, sameAs: twin?.kind ?? null };
   }) as unknown as PaperRow[];
   const editsOrders = canEditOrders(me?.role);
+  // What looks wrong in its filled-in details: the team's inbox as its email, 1-day terms, one file as every paper.
+  const checks = (await loadFactoryChecks(supabase, [id])).get(id) ?? [];
   const cap = ((capRows ?? []) as FactoryCap[])[0];
   const fabricCount = ((kinds ?? []) as { product: string }[]).filter((k) => k.product === "fabric").length;
   const product = fabricCount * 2 > (kinds ?? []).length ? "fabric" : "garment";
@@ -130,7 +133,7 @@ export default async function FactoryRecordPage({ params }: PageProps<"/factorie
         <div className="warnbox" role="status"><b>Watch this factory.</b> {r.watch.join(". ")}.</div>
       )}
 
-      <FactoryKycCard details={details} gaps={gaps} papers={papers} folder={folder} mode="team" canEdit={editsOrders} today={today}
+      <FactoryKycCard details={details} gaps={gaps} papers={papers} folder={folder} mode="team" canEdit={editsOrders} today={today} checks={checks}
         extras={editsOrders ? { name: str("name") || (f.name ?? ""), notes: str("notes"), active: fac.active !== false } : undefined}
         maskedAccount={!seesBank && fac.bank_account ? maskAccount(String(fac.bank_account)) : undefined} bankChangedAt={str("bank_changed_at") || null}
         ask={canLink ? <FactoryLink factoryId={id} name={f.name ?? ""} phone={str("whatsapp") || str("phone") || null} email={str("email") || null} missing={gaps.missing} seePage={false} /> : null}
