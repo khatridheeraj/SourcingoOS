@@ -34,7 +34,8 @@ import { HOME_TABS, HOME_TABS_QUALITY } from "@/lib/page-groups";
 import { type Approval, Approvals } from "./approvals";
 import { type AuditResult, resultOf } from "@/lib/factory-audit";
 import { weekOf } from "@/lib/buyer-week";
-import { blockerLine, isKycBlock } from "@/lib/factory-kyc";
+import { blockerLine, type Gaps, isKycBlock } from "@/lib/factory-kyc";
+import { endsSoon, type Waiver, waiverState, waiverWhen } from "@/lib/factory-waiver";
 import { mailStall } from "@/lib/po-mail";
 import { fixFor } from "@/lib/blocker-fix";
 import { loadFactoryChecks } from "@/lib/factory-checks-load";
@@ -201,6 +202,11 @@ export default async function HomePage({ searchParams }: PageProps<"/today">) {
   // Factories that asked to join on the website and nobody has called yet.
   const joinP = team
     ? supabase.from("factory_applications").select("id, name, city, makes, created_at").eq("company_id", companyId).eq("status", "new").order("created_at").limit(50)
+    : none;
+  // Factories the owner accepted with papers pending (0151): the papers are still the team's to collect.
+  const waiverP = team
+    ? supabase.from("factory_kyc_waivers").select("id, factory_id, reason, until_on, missing, granted_by, granted_at, ended_at, ended_how, factories(name)")
+        .eq("company_id", companyId).is("ended_at", null).limit(100)
     : none;
   // Factory certificates: ones a factory sent to check, and checked ones running out in the next 30 days (or lately run out).
   const vouch = ["owner", "manager", "merchandiser", "quality"].includes(me?.role ?? "");
@@ -875,6 +881,29 @@ export default async function HomePage({ searchParams }: PageProps<"/today">) {
     });
   }
 
+  // A factory accepted with papers pending: its POs go ahead, and the missing items are still to collect before the
+  // acceptance ends (amber in its last three days, and for a week after it ran out, when its POs stop again).
+  const { data: waivers } = keep(await waiverP);
+  const openWaivers = (waivers ?? []) as unknown as (Waiver & { factories: { name: string } | null })[];
+  if (openWaivers.length) {
+    const { data: gapRows } = await supabase.rpc("factory_gaps");
+    const gapsOf = new Map(((gapRows ?? []) as Gaps[]).map((g) => [g.factory_id, g.missing]));
+    for (const w of openWaivers) {
+      const st = waiverState(openWaivers, w.factory_id, today);
+      const missing = gapsOf.get(w.factory_id) ?? [];
+      if (st.kind === "none" || !missing.length) continue;
+      const fname = w.factories?.name ?? "A factory";
+      const list = `${missing.slice(0, 4).join(", ")}${missing.length > 4 ? ` and ${missing.length - 4} more` : ""}`;
+      (st.kind === "ran_out" || endsSoon(st) ? now_ : soon).push({
+        key: `waiver:${w.id}`, href: `/factories/${w.factory_id}#details`, sev: st.kind === "ran_out" || endsSoon(st) ? "warn" : "", title: fname,
+        detail: st.kind === "ran_out" ? `Acceptance with papers pending ended ${dm(w.until_on!)}: its POs wait again · Missing ${list}`
+          : `Accepted with papers pending, ${waiverWhen(st).replace(/ · .*$/, "")} · Missing ${list}`,
+        chip: st.kind === "active" && endsSoon(st) ? { text: st.daysLeft === 1 ? "Last day" : `${plural(st.daysLeft!, "day")} left`, cls: "warn" } : undefined,
+        action: "Add details", sort: w.until_on ?? "9999",
+      });
+    }
+  }
+
   // The weekly buyer update: one line until every buyer with an open order (in my view) has heard from us this week.
   const { data: updated } = keep(await updatesP);
   if (sales) {
@@ -1031,7 +1060,7 @@ export default async function HomePage({ searchParams }: PageProps<"/today">) {
         orderId: o.id, factoryId: p.factory_id, factoryName: fname, blocker: blockerLine(blocks[i]),
         // Every blocker comes with where it is fixed (blocker-fix.ts); the PO can go back meanwhile.
         fix: blocks[i] ? fixFor(blocks[i]!, o.id, p.factory_id) ?? { href: `/orders/${o.id}/factory-po/${p.factory_id}`, label: "Open the PO" } : undefined,
-        checks: checksOf.get(p.factory_id), checksHref: `/factories/${p.factory_id}#details`, testTo: (co as { po_mail_test_to: string | null } | null)?.po_mail_test_to ?? null,
+        checks: checksOf.get(p.factory_id), checksHref: `/factories/${p.factory_id}#details`, canAccept: isKycBlock(blocks[i]), testTo: (co as { po_mail_test_to: string | null } | null)?.po_mail_test_to ?? null,
       });
     });
     // Factory audits waiting on the owner's decision (0146). A Not approved recommendation or a critical No already
