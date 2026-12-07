@@ -247,7 +247,7 @@ function UpdateView({ order, onDone, onStart }: { order: QOrder; onDone: () => v
               <button key={d} type="button" role="radio" aria-checked={on === d} onClick={() => setOn(d)}>{t}</button>
             ))}
             <label className={`qs-pick ${[today, addDays(today, -1), addDays(today, -2)].includes(on) ? "" : "on"}`}>
-              <input type="date" value={on} max={today} aria-label="Another day" onChange={(e) => e.target.value && setOn(e.target.value)} />
+              <input type="date" value={on} min="2020-01-01" max={today} aria-label="Another day" onChange={(e) => e.target.value && setOn(e.target.value)} />
               <span>{[today, addDays(today, -1), addDays(today, -2)].includes(on) ? "Pick a day" : dm(on)}</span>
             </label>
           </div>

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { canRecordQc, getMe } from "@/lib/auth";
 import { friendly } from "@/lib/errors";
-import { QC_KINDS, todayIST } from "@/lib/format";
+import { oddYear, QC_KINDS, todayIST, yearMsg } from "@/lib/format";
 import { qcCountsProblem } from "@/lib/qc-input";
 import { createClient } from "@/lib/supabase/server";
 import type { QcFile, QcInput } from "../orders/actions";
@@ -31,6 +31,7 @@ export async function saveQcReport(orderId: string, qcId: string, q: QcInput, fi
   if (!/^[0-9a-f-]{36}$/i.test(orderId) || !/^[0-9a-f-]{36}$/i.test(qcId) || !/^[0-9a-f-]{36}$/i.test(q.line_id)) return { error: "Pick the style this report is for." };
   if (!QC_KINDS.some((k) => k.key === q.kind)) return { error: "Pick the type of check." };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(q.checked_on) || q.checked_on > todayIST()) return { error: "The date can't be in the future." };
+  if (oddYear(q.checked_on)) return { error: yearMsg(q.checked_on) };
   const counts = qcCountsProblem(q.pieces_checked, q.defects);
   if (counts) return { error: counts.error };
   if (!/^SG-(SCS|QIR)-\d{4}-\d{4,6}$/.test(r.ref_no)) return { error: "The report has no number yet. Try again." };

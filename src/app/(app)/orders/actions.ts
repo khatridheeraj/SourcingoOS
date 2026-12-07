@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { canEditOrders, canEnterDone, canRecordQc, getMe } from "@/lib/auth";
 import { friendly } from "@/lib/errors";
 import { needsProof } from "@/lib/step-proof";
-import { dayNear, QC_KINDS, qcKindLabel, TNA_STEPS, todayIST } from "@/lib/format";
+import { dayNear, oddYear, QC_KINDS, qcKindLabel, TNA_STEPS, todayIST, yearMsg } from "@/lib/format";
 import { isFilled, num, orderProblem } from "@/lib/order-input";
 import { wholeText } from "@/lib/digits";
 import { qcCount, qcCountsProblem } from "@/lib/qc-input";
@@ -138,6 +138,7 @@ export async function saveProgress(id: string, p: ProgressInput): Promise<{ erro
   if (!me?.role) return { error: "Your account is not switched on yet." };
   if (!canEditOrders(me.role)) return { error: "Only the orders team can change orders." };
   if (p.revised_ship_date && !/^\d{4}-\d{2}-\d{2}$/.test(p.revised_ship_date)) return { error: "Enter the new ship date as a date." };
+  if (oddYear(p.revised_ship_date)) return { error: yearMsg(p.revised_ship_date) };
   if (p.revised_ship_date && !p.delay_reason.trim()) return { error: "Say why the ship date moved, so everyone knows." };
 
   const supabase = await createClient();
@@ -200,6 +201,8 @@ export async function saveLineStages(orderId: string, rows: LineStageInput[]): P
   const knownStep = (r: LineStageInput) => TNA_STEPS.some((s) => s.key === r.stage) || (/^extra_[0-9a-f]{8}$/.test(r.stage) && !!r.label?.trim());
   if (rows.some((r) => !knownStep(r) || !isDate(r.planned_on) || !isDate(r.done_on) || (r.was && (!isDate(r.was.planned_on) || !isDate(r.was.done_on))))) return { error: "Enter the dates as dates, and give every extra step a name." };
   const clean = rows.map((r) => ({ ...(r.not_needed ? { ...r, planned_on: "", done_on: "" } : r), target_note: (r.target_note ?? "").trim().slice(0, 300) }));
+  const odd = rows.map((r) => [r.planned_on, r.done_on].find(oddYear)).find(Boolean);
+  if (odd) return { error: yearMsg(odd) };
   const today = todayIST();
   if (rows.some((r) => r.done_on > today)) return { error: "A done date can't be in the future. Use the plan date for what's expected." };
   // Steps marked done here go in with their photos; the rest of each row (targets) saves as before.
@@ -228,6 +231,7 @@ export async function setStyleShipDate(orderId: string, lineId: string, date: st
   const me = await getMe();
   if (!canEditOrders(me?.role)) return { error: "Only the orders team sets a style's ship date." };
   if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Pick the date from the calendar." };
+  if (oddYear(date)) return { error: yearMsg(date) };
   const supabase = await createClient();
   const { error } = await supabase.rpc("set_line_ship_date", { p_line: lineId, p_date: date || null });
   if (error) return { error: friendly(error) };
@@ -491,6 +495,7 @@ export async function recordQc(orderId: string, qcId: string, q: QcInput, files:
   if (!QC_KINDS.some((k) => k.key === q.kind)) return { error: "Pick the type of check." };
   if (q.result !== "pass" && q.result !== "fail") return { error: "Pick Pass or Fail." };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(q.checked_on)) return { error: "Enter the date of the check." };
+  if (oddYear(q.checked_on)) return { error: yearMsg(q.checked_on) };
   if (q.checked_on > todayIST()) return { error: "The check date can't be in the future." };
   const counts = qcCountsProblem(q.pieces_checked, q.defects);
   if (counts) return { error: counts.error };

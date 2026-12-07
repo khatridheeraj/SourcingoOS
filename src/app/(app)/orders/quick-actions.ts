@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { canEditOrders, canEnterDone, getMe } from "@/lib/auth";
 import { buyerName, loadBuyers, loadFactories, loadTeam, personName } from "@/lib/data";
 import { friendly } from "@/lib/errors";
-import { SHIP_QC, TNA_STEPS, todayIST } from "@/lib/format";
+import { oddYear, SHIP_QC, TNA_STEPS, todayIST } from "@/lib/format";
 import { addDays, andList, dm, EMAIL_OK, emptySteps, pastTarget, startTargets, type QGroup, type QOrder, type QStyle } from "@/lib/quick";
 import { createClient } from "@/lib/supabase/server";
 import { saveLineStages, type LineStageInput } from "./actions";
@@ -126,7 +126,7 @@ export async function startProduction(orderId: string, input: StartInput): Promi
   const today = todayIST();
 
   if (input.newShipDate) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.newShipDate) || input.newShipDate <= today) return { error: "Pick a new ship date after today." };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.newShipDate) || input.newShipDate <= today || oddYear(input.newShipDate)) return { error: "Pick a new ship date after today." };
     if (!input.reason?.trim()) return { error: "Say why the ship date moves, so everyone knows." };
     // Moves any targets already set by the same days, like a new date saved on the order page.
     const { error } = await supabase.rpc("move_ship_date", { p_order: orderId, p_new: input.newShipDate, p_reason: input.reason });

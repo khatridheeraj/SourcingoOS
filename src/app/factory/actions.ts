@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getMe } from "@/lib/auth";
 import { friendly } from "@/lib/errors";
-import { TNA_STEPS } from "@/lib/format";
+import { oddYear, TNA_STEPS } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import type { PaperInput } from "@/components/factory-papers";
 import type { Kyc } from "@/lib/factory-kyc";
@@ -14,7 +14,7 @@ export type FactoryDateInput = { line_id: string; stage: string; factory_on: str
 export async function saveFactoryTna(orderId: string, rows: FactoryDateInput[]): Promise<{ error?: string }> {
   const me = await getMe();
   if (me?.role !== "factory") return { error: "This login is not set up for a factory." };
-  if (rows.some((r) => (!TNA_STEPS.some((s) => s.key === r.stage) && !/^extra_[0-9a-f]{8}$/.test(r.stage)) || (r.factory_on && !/^\d{4}-\d{2}-\d{2}$/.test(r.factory_on)))) {
+  if (rows.some((r) => (!TNA_STEPS.some((s) => s.key === r.stage) && !/^extra_[0-9a-f]{8}$/.test(r.stage)) || (r.factory_on && (!/^\d{4}-\d{2}-\d{2}$/.test(r.factory_on) || oddYear(r.factory_on))))) {
     return { error: "Enter the dates as dates." };
   }
   const supabase = await createClient();
@@ -28,7 +28,7 @@ export async function saveFactoryTna(orderId: string, rows: FactoryDateInput[]):
 export async function postStepUpdate(lineId: string, stage: string, doneOn: string, note: string, photos: string[]): Promise<{ error?: string }> {
   const me = await getMe();
   if (me?.role !== "factory") return { error: "This login is not set up for a factory." };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(doneOn)) return { error: "Pick the date the step was done." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(doneOn) || oddYear(doneOn)) return { error: "Pick the date the step was done." };
   if (!photos.length) return { error: "Add at least one photo of the work." };
   const supabase = await createClient();
   const { error } = await supabase.rpc("post_step_update", { p_line: lineId, p_stage: stage, p_done_on: doneOn, p_note: note.slice(0, 500), p_photos: photos });
@@ -79,7 +79,7 @@ export async function saveFactoryCounts(rows: { lineId: string; cut: number; sti
 export async function askNewDate(lineId: string, stage: string, newOn: string, reason: string): Promise<{ error?: string }> {
   const me = await getMe();
   if (me?.role !== "factory") return { error: "This login is not set up for a factory." };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(newOn)) return { error: "Pick the new date." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(newOn) || oddYear(newOn)) return { error: "Pick the new date." };
   const supabase = await createClient();
   const { error } = await supabase.rpc("ask_factory_date", { p_line: lineId, p_stage: stage, p_new: newOn, p_reason: reason });
   if (error) return { error: friendly(error) };
