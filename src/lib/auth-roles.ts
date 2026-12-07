@@ -17,23 +17,22 @@ export const isPartner = (role: Role | null | undefined) => role === "factory" |
 
 export const roleLabel = (role: Role | null | undefined) => ROLES.find((r) => r.value === role)?.label ?? "Not added yet";
 
-// Records, cancels and photographs QC checks.
-export const canRecordQc = (role: Role | null | undefined) => role === "owner" || role === "quality";
 // Changes orders, production and factories, and sees prices. Everyone except Quality.
 export const canEditOrders = (role: Role | null | undefined) => !!role && role !== "quality" && !isPartner(role);
 // Enters done dates on the TNA: the orders team and Quality.
 export const canEnterDone = (role: Role | null | undefined) => canEditOrders(role) || role === "quality";
 
 // Switches the owner sets per person on Team. Anything not set follows the role.
-export type PermKey = "money" | "export" | "buyers";
+export type PermKey = "money" | "export" | "buyers" | "qc";
 export type Perms = Partial<Record<PermKey, boolean>>;
 export const PERMS: { key: PermKey; label: string; hint: string }[] = [
   { key: "money", label: "Money", hint: "Bills, invoices, cheques, payments and Tally: sees and records them" },
   { key: "export", label: "Download data", hint: "Excel downloads of orders, factories, buyers and the activity log" },
   { key: "buyers", label: "Buyer details", hint: "Buyer names, contacts, messages, buyer emails, inquiries and selling prices. Without it, orders show the buyer's code only" },
+  { key: "qc", label: "QC", hint: "Records QC checks with photos, writes QC reports (comment sheets, inspection reports) and defect lists. Without it, QC is read-only" },
 ];
 const PERM_DEFAULT: Record<PermKey, Role[]> = {
-  money: ["owner", "accounts"], export: ["owner", "accounts"], buyers: ["owner", "manager", "merchandiser", "accounts"],
+  money: ["owner", "accounts"], export: ["owner", "accounts"], buyers: ["owner", "manager", "merchandiser", "accounts"], qc: ["owner", "quality"],
 };
 // The same rule as my_perm() in the database: the owner always, partner logins never, otherwise the switch or the role.
 export function can(who: { role: Role | null; perms?: Perms } | null | undefined, key: PermKey) {
@@ -41,3 +40,6 @@ export function can(who: { role: Role | null; perms?: Perms } | null | undefined
   if (who.role === "owner") return true;
   return who.perms?.[key] ?? PERM_DEFAULT[key].includes(who.role);
 }
+
+// Records, cancels and photographs QC checks, writes QC reports and defect lists: the "QC" switch (can_record_qc() in the database).
+export const canRecordQc = (who: { role: Role | null; perms?: Perms } | null | undefined) => can(who, "qc");

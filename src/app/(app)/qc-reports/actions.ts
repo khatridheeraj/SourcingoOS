@@ -16,7 +16,7 @@ const NO = "Only the Quality team writes QC reports.";
 // The next ref number, taken before the PDF is made so it can be printed on it.
 export async function reserveReportRef(kind: ReportKind): Promise<{ ref?: string; error?: string }> {
   const me = await getMe();
-  if (!canRecordQc(me?.role)) return { error: NO };
+  if (!canRecordQc(me)) return { error: NO };
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("reserve_qc_report_ref", { p_kind: kind });
   if (error) return { error: friendly(error) };
@@ -27,7 +27,7 @@ export async function reserveReportRef(kind: ReportKind): Promise<{ ref?: string
 // and, for an inspection, the defect lines. The database checks it all again and saves all or nothing.
 export async function saveQcReport(orderId: string, qcId: string, q: QcInput, files: QcFile[], r: ReportSave): Promise<{ error?: string; id?: string }> {
   const me = await getMe();
-  if (!me?.companyId || !canRecordQc(me.role)) return { error: NO };
+  if (!me?.companyId || !canRecordQc(me)) return { error: NO };
   if (!/^[0-9a-f-]{36}$/i.test(orderId) || !/^[0-9a-f-]{36}$/i.test(qcId) || !/^[0-9a-f-]{36}$/i.test(q.line_id)) return { error: "Pick the style this report is for." };
   if (!QC_KINDS.some((k) => k.key === q.kind)) return { error: "Pick the type of check." };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(q.checked_on) || q.checked_on > todayIST()) return { error: "The date can't be in the future." };

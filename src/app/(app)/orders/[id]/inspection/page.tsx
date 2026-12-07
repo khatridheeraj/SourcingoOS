@@ -14,7 +14,7 @@ export default async function InspectionPage({ params, searchParams }: PageProps
   const { line, kind } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const me = await getMe();
-  if (!canRecordQc(me?.role) || !me?.companyId) redirect(`/orders/${id}`);
+  if (!canRecordQc(me) || !me?.companyId) redirect(`/orders/${id}`);
   const supabase = await createClient();
   const [o, company] = await Promise.all([loadReportOrder(supabase, id), loadCompanyHead(supabase, me.companyId)]);
   if (!o) notFound();

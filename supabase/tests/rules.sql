@@ -372,7 +372,7 @@ do $$ begin
     perform public.record_qc((select id from public.orders), '{"kind":"final","result":"pass"}', '[{"path":"x","kind":"photo"}]');
     raise exception 'a merchandiser recorded QC';
   exception when raise_exception then
-    if sqlerrm not like 'Only the Quality team%' then raise; end if;
+    if sqlerrm not like 'QC is switched off%' then raise; end if;
   end;
 end $$;
 do $$ begin
