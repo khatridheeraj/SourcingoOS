@@ -52,7 +52,7 @@ export default async function QcReportsPage({ searchParams }: PageProps<"/qc-rep
               : "Comment sheets and inspection reports, numbered and kept with their orders."}
           </p>
         </div>
-        {canRecordQc(me.role) && <Link href="/qc-reports/new" className="btn primary">Write a report</Link>}
+        {canRecordQc(me) && <Link href="/qc-reports/new" className="btn primary">Write a report</Link>}
       </div>
 
       <div className="row mb-3 flex-wrap gap-3">
@@ -68,7 +68,7 @@ export default async function QcReportsPage({ searchParams }: PageProps<"/qc-rep
       <section className="card">
         {rows.length === 0 ? (
           <p className="card-empty">
-            {q ? `Nothing matches “${q}”.` : canRecordQc(me.role) ? "No reports yet. Write one from an order's QC tab, or tap Write a report." : "No reports yet. Quality writes them from an order's QC tab."}
+            {q ? `Nothing matches “${q}”.` : canRecordQc(me) ? "No reports yet. Write one from an order's QC tab, or tap Write a report." : "No reports yet. People with QC switched on write them from an order's QC tab."}
           </p>
         ) : (
           <ul className="qr-list">

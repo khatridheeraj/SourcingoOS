@@ -13,7 +13,7 @@ type Line = {
 // Each opens the same form as the order's QC tab, already on that style.
 export default async function NewQcReportPage({ searchParams }: PageProps<"/qc-reports/new">) {
   const me = await getMe();
-  if (!canRecordQc(me?.role) || !me?.companyId) redirect("/qc-reports");
+  if (!canRecordQc(me) || !me?.companyId) redirect("/qc-reports");
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 60) : "";
   const supabase = await createClient();

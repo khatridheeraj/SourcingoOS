@@ -58,5 +58,5 @@ select pg_temp.expect((select count(*) from public.qc_defects) = 4, 'old lines k
 -- The merchandiser reads the list but can't write it.
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
 select pg_temp.expect((select count(*) from public.qc_defects where removed_at is null) = 1, 'merchandiser reads defects');
-select pg_temp.expect_error($$select public.save_qc_defects('30000000-0000-0000-0000-000000000001', '[]')$$, '%Only Quality%');
+select pg_temp.expect_error($$select public.save_qc_defects('30000000-0000-0000-0000-000000000001', '[]')$$, '%QC is switched off%');
 reset role;
