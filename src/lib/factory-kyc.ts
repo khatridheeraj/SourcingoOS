@@ -93,3 +93,14 @@ export const maskAccount = (a: string | null) => (a ? `•••• ${a.slice(-4
 export type Gaps = { factory_id: string; missing: string[]; total: number };
 export const readyWords = (g: Gaps | undefined) =>
   !g ? "" : g.missing.length === 0 ? "Ready for POs" : `${g.missing.length} of ${g.total} missing`;
+
+// Why a factory PO can't be approved, cut to what a list line needs: the first sentence, plus the "Missing: …"
+// sentence when there is one (the missing items are the whole point; the help after them lives on the PO page).
+export function blockerLine(why: string | null | undefined): string | null {
+  if (!why) return null;
+  const parts = why.split(/(?<=\.) /);
+  return parts[1]?.startsWith("Missing:") ? `${parts[0]} ${parts[1]}` : parts[0];
+}
+
+// The factory-details gate (factory_kyc_blocker in 0135) speaks in this sentence; its fix is on the factory's page.
+export const isKycBlock = (why: string | null | undefined) => !!why && why.startsWith("The factory's details are not complete");

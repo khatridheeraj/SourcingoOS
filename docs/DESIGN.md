@@ -9,7 +9,9 @@ These rules keep every screen consistent. Every change follows them, including t
   overviews live on Orders and Reports.
 - **Your approvals** (owner only, above To do) holds everything only the owner can clear: factory POs sent for approval and
   emails from unknown senders. Each line says what it is, who asked and how long it has waited, with Approve and Send back
-  right there. These never also show in To do. The Home menu item counts them.
+  right there. These never also show in To do. The Home menu item counts them. A PO the owner can't approve yet says why
+  (`blockerLine()` in `src/lib/factory-kyc.ts`, with the missing items); when the factory's details are the reason it has
+  Add details and Send back, and the team's To do gets an amber "Owner can't approve" line with the same missing items.
 - A note that tags me (order Notes tab) is a To do line in its order's block, amber, with Reply, until I reply on that order or tap Done.
 - **Weekly buyer updates** (Buyers > Weekly updates): every buyer with an open order hears from us once a week. Built by
   `buyerWeek()` in `src/lib/buyer-week.ts` from what the buyer's own page shows, never more. Home keeps one line in This week
