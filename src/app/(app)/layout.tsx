@@ -123,7 +123,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       { href: "/payments/cheques/new", label: "Add a cheque", icon: "payments" as const, hint: "A cheque received from a buyer" },
       { href: "/payments/invoices/new", label: "Add an invoice", icon: "bills" as const, hint: "Our sales invoice to a buyer" },
     ] : []),
-    ...(canRecordQc(me.role) ? [
+    ...(canRecordQc(me) ? [
       { href: "/qc-reports/new", label: "Write a QC report", icon: "check" as const, hint: "Sample comment sheet or inline, midline, final inspection" },
     ] : []),
   ];
@@ -149,7 +149,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       {canEnterDone(me.role) && <OrderSheet />}
       {canEnterDone(me.role) && <VisitSheet />}
       <SearchPalette groups={[...groups, pages]} />
-      {canRecordQc(me.role) && <QcSheet />}
+      {canRecordQc(me) && <QcSheet />}
       <Toaster />
       <Suspense fallback={null}><SegScroll /></Suspense>
     </div>

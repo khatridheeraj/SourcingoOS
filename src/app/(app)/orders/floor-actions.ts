@@ -104,7 +104,7 @@ export async function loadVisit(scope: { factoryId?: string; orderId?: string })
   const fid = scope.factoryId ?? (new Set(inScope.map(({ l }) => l.factory_id)).size === 1 ? inScope[0].l.factory_id! : "");
   return {
     visit: {
-      companyId: me.companyId, today: todayIST(), canQc: canRecordQc(me.role), factoryId: fid, factoryName: fid ? factoryName.get(fid) ?? "Factory" : "",
+      companyId: me.companyId, today: todayIST(), canQc: canRecordQc(me), factoryId: fid, factoryName: fid ? factoryName.get(fid) ?? "Factory" : "",
       factories: list, styles,
     },
   };
@@ -140,7 +140,7 @@ export type VisitRejectInput = { lineId: string; orderId: string; stage: string;
 // problem with the rejection named, and the step stays in Quality's to-do until its goods are checked again.
 export async function postVisitReject(input: VisitRejectInput): Promise<{ error?: string }> {
   const me = await getMe();
-  if (!canRecordQc(me?.role)) return { error: "Only the Quality team rejects goods." };
+  if (!canRecordQc(me)) return { error: "QC is switched off for you. The owner can switch it on under Team." };
   if (INSPECTION_KIND[input.stage]) return { error: "Inline, Mid-line and Final QC are rejected as a QC check: pick Rejected there." };
   const note = input.note.trim();
   if (!note) return { error: "Write what was rejected and why, so the factory knows what to fix." };
@@ -167,7 +167,7 @@ export type VisitCheckInput = {
 // After a fail, the next check is its re-check: a re-check that passes goes on the floor too, so the team hears it.
 export async function postVisitCheck(input: VisitCheckInput): Promise<{ error?: string; warning?: string }> {
   const me = await getMe();
-  if (!canRecordQc(me?.role)) return { error: "Only the Quality team records QC." };
+  if (!canRecordQc(me)) return { error: "QC is switched off for you. The owner can switch it on under Team." };
   const kind0 = INSPECTION_KIND[input.stage];
   if (!kind0) return { error: "Pass and Rejected are for Inline, Mid-line and Final QC." };
   if (input.result !== "pass" && input.result !== "fail") return { error: "Pick Pass or Rejected." };

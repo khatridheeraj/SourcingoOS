@@ -750,8 +750,8 @@ export default async function HomePage({ searchParams }: PageProps<"/today">) {
     const chip = when(due, today);
     soon.push({ key: `ship:${o.id}`, href: `/orders/${o.id}#qc`, sev: chip.cls, ...base(o),
       detail: `Ships ${dm(due)} · final QC not passed for ${notPassed.length === (o.order_lines ?? []).length ? "any style" : notPassed.map((l) => l.style).join(", ")}`,
-      chip: { text: `Ships in ${plural(daysBetween(today, due), "day")}`, cls: chip.cls }, action: me?.role === "quality" ? "Record final QC" : "Plan final QC", sort: due + o.order_no,
-      ...(canRecordQc(me?.role) ? { qc: { orderId: o.id, kind: "final" } } : {}) });
+      chip: { text: `Ships in ${plural(daysBetween(today, due), "day")}`, cls: chip.cls }, action: canRecordQc(me) ? "Record final QC" : "Plan final QC", sort: due + o.order_no,
+      ...(canRecordQc(me) ? { qc: { orderId: o.id, kind: "final" } } : {}) });
   }
 
   // Steps factories marked done with photos in their panel, waiting for the orders team or Quality to confirm.

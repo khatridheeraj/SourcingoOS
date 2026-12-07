@@ -44,6 +44,7 @@ export default async function TeamPage() {
           {ROLES.map((r) => <li key={r.value}><b>{r.label}:</b> {r.hint}</li>)}
           {PERMS.map((p) => <li key={p.key}><b>{p.label}:</b> {p.hint}. {p.key === "buyers"
             ? "Owner, Manager, Merchandiser and Accounts have it unless you switch it off. Switch it off for an assistant merchandiser."
+            : p.key === "qc" ? "Owner and Quality have it unless you switch it off; tick it to give it to anyone else. Everyone else reads QC and comments on it."
             : "Owner and Accounts have it unless you switch it off; tick it to give it to anyone else."}</li>)}
         </ul>
       </details>

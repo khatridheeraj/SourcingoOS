@@ -86,6 +86,8 @@ These rules keep every screen consistent. Every change follows them, including t
 - Anything about buyers (real names, contacts, messages, buyer emails, inquiries, selling prices, Dispatch) needs the
   **Buyer details** switch: `can(me, "buyers")` on screen, `can_see_buyers()` in the database. Without it a buyer shows
   by its code. A new screen or function about buyers follows both, and the access table gets the new line.
+- Recording QC (checks, photos, defect lists, QC reports) needs the **QC** switch: `canRecordQc(me)` on screen,
+  `can_record_qc()` in the database. Owner and Quality have it; anyone else only when the owner ticks it on Team.
 
 ## Shared building blocks (`src/components/order-ui.tsx`)
 - `ShipClock`: days to ship as one big number (`lg` on the order page, `sm` on cards).

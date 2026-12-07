@@ -506,7 +506,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
         </div>
         <ShipClock c={shipClock(due ?? null, today, o.status, ship.shipped > 0 && ship.toShip === 0)} date={due ? `${o.revised_ship_date && o.revised_ship_date !== o.ship_date ? "New date " : ""}${dayNear(due, today).replaceAll(" ", "\u00a0")}` : undefined} />
       </header>
-      <OrderJourney orderId={o.id} orderNo={o.order_no} j={jo} canEdit={canEdit} canRecordQc={canRecordQc(me?.role)} shipBlocker={shipBlocker as string | null}>
+      <OrderJourney orderId={o.id} orderNo={o.order_no} j={jo} canEdit={canEdit} canRecordQc={canRecordQc(me)} shipBlocker={shipBlocker as string | null}>
         {/* The journey card carries the main next step; these stay for any time. */}
         {o.status === "open" && canEnterDone(me?.role) && groups.some((g) => g.releasedAt) && jo.next.action.kind !== "update" && (
           <SheetButton orderId={o.id} mode="update" className="btn">Update progress</SheetButton>
@@ -591,7 +591,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
         </section>
       </div>
       <div data-sec="qc">
-      <OrderQc orderId={o.id} orderNo={o.order_no} companyId={o.company_id} open={o.status === "open"} canRecord={canRecordQc(me?.role)} today={todayIST()} checks={checks} finalPassed={finalPassed}
+      <OrderQc orderId={o.id} orderNo={o.order_no} companyId={o.company_id} open={o.status === "open"} canRecord={canRecordQc(me)} today={todayIST()} checks={checks} finalPassed={finalPassed}
         styles={lines.map((l) => ({ id: l.id, style: l.style, colour: str(l.colour), qty: l.qty, product: l.product }))} />
       </div>
       {seeBuyers && (

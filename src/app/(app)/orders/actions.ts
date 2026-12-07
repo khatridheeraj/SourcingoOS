@@ -490,7 +490,7 @@ const checkFiles = (prefix: string, files: QcFile[]) =>
 export async function recordQc(orderId: string, qcId: string, q: QcInput, files: QcFile[]): Promise<{ error?: string }> {
   const me = await getMe();
   if (!me?.role || !me.companyId) return { error: "Your account is not switched on yet." };
-  if (!canRecordQc(me.role)) return { error: "Only the Quality team records QC." };
+  if (!canRecordQc(me)) return { error: "QC is switched off for you. The owner can switch it on under Team." };
   if (!/^[0-9a-f-]{36}$/i.test(q.line_id)) return { error: "Pick the style this check is for." };
   if (!QC_KINDS.some((k) => k.key === q.kind)) return { error: "Pick the type of check." };
   if (q.result !== "pass" && q.result !== "fail") return { error: "Pick Pass or Fail." };
@@ -523,7 +523,7 @@ export async function recordQc(orderId: string, qcId: string, q: QcInput, files:
 // checks without knowing. Returns what to tell the person, or "" when there is nothing like it yet.
 export async function sameQc(orderId: string, lineIds: string[], kind: string, result: string, checkedOn: string): Promise<string> {
   const me = await getMe();
-  if (!me?.role || !canRecordQc(me.role) || !lineIds.length || !/^\d{4}-\d{2}-\d{2}$/.test(checkedOn)) return "";
+  if (!me?.role || !canRecordQc(me) || !lineIds.length || !/^\d{4}-\d{2}-\d{2}$/.test(checkedOn)) return "";
   const supabase = await createClient();
   const { data } = await supabase.from("qc_checks").select("line_id, checked_by, order_lines(style)")
     .eq("order_id", orderId).in("line_id", lineIds).eq("kind", kind).eq("result", result).eq("checked_on", checkedOn).is("cancelled_at", null);
@@ -546,7 +546,7 @@ export async function sameQc(orderId: string, lineIds: string[], kind: string, r
 export async function addQcFiles(orderId: string, qcId: string, files: QcFile[]): Promise<{ error?: string }> {
   const me = await getMe();
   if (!me?.role || !me.companyId) return { error: "Your account is not switched on yet." };
-  if (!canRecordQc(me.role)) return { error: "Only the Quality team records QC." };
+  if (!canRecordQc(me)) return { error: "QC is switched off for you. The owner can switch it on under Team." };
   if (!files.length || !checkFiles(`${me.companyId}/${orderId}/qc/${qcId}/`, files)) return { error: "Those files didn't upload properly. Try again." };
   const supabase = await createClient();
   const { error } = await supabase.from("qc_photos").insert(files.map((f) => ({
@@ -575,7 +575,7 @@ export async function addQcComment(orderId: string, qcId: string, body: string):
 export async function removeQcPhoto(orderId: string, id: string): Promise<{ error?: string }> {
   const me = await getMe();
   if (!me?.role) return { error: "Your account is not switched on yet." };
-  if (!canRecordQc(me.role)) return { error: "Only the Quality team records QC." };
+  if (!canRecordQc(me)) return { error: "QC is switched off for you. The owner can switch it on under Team." };
   const supabase = await createClient();
   const { error } = await supabase.from("qc_photos").update({ removed_at: new Date().toISOString() }).eq("id", id).is("removed_at", null);
   if (error) return { error: friendly(error) };
@@ -586,7 +586,7 @@ export async function removeQcPhoto(orderId: string, id: string): Promise<{ erro
 export async function cancelQc(orderId: string, id: string, reason: string): Promise<{ error?: string }> {
   const me = await getMe();
   if (!me?.role) return { error: "Your account is not switched on yet." };
-  if (!canRecordQc(me.role)) return { error: "Only the Quality team records QC." };
+  if (!canRecordQc(me)) return { error: "QC is switched off for you. The owner can switch it on under Team." };
   if (!reason.trim()) return { error: "Say why this QC check is being cancelled." };
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -624,7 +624,7 @@ export async function restoreOrder(id: string): Promise<{ error?: string }> {
 // Saves a check's defect list (Quality and the owner). Replaces the list; the database keeps the old one.
 export async function saveQcDefects(orderId: string, qcId: string, rows: { defect: string; pieces: string; severity: string }[]): Promise<{ error?: string }> {
   const me = await getMe();
-  if (!canRecordQc(me?.role)) return { error: "Only Quality writes defect lists." };
+  if (!canRecordQc(me)) return { error: "QC is switched off for you. The owner can switch it on under Team." };
   const list = rows.filter((r) => r.defect.trim() || r.pieces.trim());
   for (const [i, r] of list.entries()) {
     if (!r.defect.trim()) return { error: `Line ${i + 1}: write the defect.` };

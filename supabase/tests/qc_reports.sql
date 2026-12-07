@@ -47,7 +47,7 @@ select pg_temp.expect(:'s1' = 'SG-SCS-' || to_char(current_date, 'YYYY') || '-00
   'refs not numbered in order: ' || :'s1' || ', ' || :'s2' || ', ' || :'i1');
 select pg_temp.expect_error($$select public.reserve_qc_report_ref('other')$$, '%Pick a comment sheet%');
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
-select pg_temp.expect_error($$select public.reserve_qc_report_ref('sheet')$$, '%Only the Quality team%');
+select pg_temp.expect_error($$select public.reserve_qc_report_ref('sheet')$$, '%QC is switched off%');
 
 -- A comment sheet: the check (with the PDF) and the sheet behind it, in one call.
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000a9');
@@ -140,6 +140,6 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
 select pg_temp.expect((select count(*) from public.qc_reports) = 2, 'the team cannot read the reports');
 select pg_temp.expect_error(format($$select public.record_qc_report(%L, %L, %L, %L)$$, :'ord',
   jsonb_build_object('id', '30000000-0000-0000-0000-000000000005', 'line_id', :'line', 'kind', 'fit_sample', 'result', 'pass'), '[]'::jsonb,
-  '{"kind":"sheet","ref_no":"SG-SCS-2026-0099","verdict":"approved","summary":"ok","body":{}}'::jsonb), '%Only the Quality team%');
+  '{"kind":"sheet","ref_no":"SG-SCS-2026-0099","verdict":"approved","summary":"ok","body":{}}'::jsonb), '%QC is switched off%');
 select pg_temp.expect_error($$insert into public.qc_reports (company_id, check_id, order_id, line_id, kind, ref_no, verdict, summary, body) values (gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), 'sheet', 'SG-SCS-2026-0099', 'approved', 'x', '{}')$$, '%permission denied%');
 reset role;
