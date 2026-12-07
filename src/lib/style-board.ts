@@ -11,6 +11,8 @@ import { loadShipProgress } from "@/lib/shipments";
 import { PHOTO_BUCKET } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
 import { byUrgency, styleStates, type StyleState } from "@/lib/style-track";
+import { ppmStates } from "@/lib/ppm";
+import { loadPpm } from "@/lib/ppm-load";
 
 export type BoardStyle = StyleState & {
   orderId: string; orderNo: string; buyerPo: string; buyer: string; factory: string; qty: number; product: string;
@@ -39,7 +41,7 @@ export async function loadStyleBoard(): Promise<{ styles: BoardStyle[]; factorie
   const orders = (data ?? []) as unknown as Row[];
   const ids = orders.map((o) => o.id);
   const none = { data: [], error: null };
-  const [steps, ship, fpos, qc, smp, ups, withPo, prices_] = await Promise.all([
+  const [steps, ship, fpos, qc, smp, ups, withPo, prices_, ppmRead] = await Promise.all([
     ids.length ? fetchAll((a, z) => supabase.from("line_stages").select("order_id, line_id, stage, planned_on, done_on, not_needed").in("order_id", ids).eq("not_needed", false).order("id").range(a, z)) : none,
     loadShipProgress(supabase, ids),
     ids.length ? fetchAll((a, z) => supabase.from("factory_pos").select("order_id, factory_id, released_at, lock_requested_at").in("order_id", ids).order("id").range(a, z)) : none,
@@ -49,6 +51,7 @@ export async function loadStyleBoard(): Promise<{ styles: BoardStyle[]; factorie
     ids.length ? fetchAll((a, z) => supabase.from("step_updates").select("order_id, line_id").in("order_id", ids).eq("status", "pending").order("id").range(a, z)) : none,
     seeBuyers && ids.length ? supabase.rpc("orders_with_po_file", { p_orders: ids }) : Promise.resolve({ data: null }),
     prices && ids.length ? fetchAll<{ id: string; factory_rate: number | null }>((a, z) => supabase.rpc("line_prices", { p_orders: ids }).order("id").range(a, z)) : Promise.resolve({ data: [] as { id: string; factory_rate: number | null }[], error: null }),
+    loadPpm(supabase, ids),
   ]);
   const finalQc = new Map<string, string>();
   for (const c of (qc.data ?? []) as { line_id: string; result: string }[]) if (!finalQc.has(c.line_id)) finalQc.set(c.line_id, c.result);
@@ -75,7 +78,8 @@ export async function loadStyleBoard(): Promise<{ styles: BoardStyle[]; factorie
       lines.map((l) => ({ id: l.id, style: l.style, factoryId: l.factory_id, hasRate: !prices || rate.get(l.id) != null, shipDate: l.ship_date })),
       { status: o.status, due, hasBuyerPo: seeBuyers && withPo ? hasPo.has(o.id) : null, packedAll: stageReached(o.stage, "packed"), closedShort: !!o.closed_short_at,
         pos: posRows.filter((p) => p.order_id === o.id).map((p) => ({ factoryId: p.factory_id, released: !!p.released_at, lockRequested: !!p.lock_requested_at })) },
-      { role: me?.role, today, steps: stepRows.filter((r) => r.order_id === o.id), finalQc, ship: ship.data.filter((r) => r.order_id === o.id), dispatch: seeBuyers, samples, updates },
+      { role: me?.role, today, steps: stepRows.filter((r) => r.order_id === o.id), finalQc, ship: ship.data.filter((r) => r.order_id === o.id), dispatch: seeBuyers, samples, updates,
+        ppm: ppmStates(lines, stepRows.filter((r) => r.order_id === o.id), ppmRead), orderId: o.id },
     );
     return states.map((st) => {
       const l = lines.find((x) => x.id === st.id)!;

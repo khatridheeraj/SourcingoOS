@@ -57,6 +57,9 @@ export type JourneyInput = {
   shipped?: { any: boolean; all: boolean };
   // The date the order ships by: the new ship date when it moved, else the buyer's.
   due?: string | null;
+  // The pre-production meeting (0150, src/lib/ppm.ts): styles whose PP sample is approved and whose PPM isn't held yet
+  // (due), styles whose cutting waits on actions agreed at their PPM (actions), and where both are dealt with.
+  ppm?: { due: string[]; actions: string[]; href: string };
   // Days the latest style will likely miss the ship date by (late steps push later ones back). When it is known
   // and 0, steps past their target are paperwork to catch up on, not a late order, so they show amber, not red.
   riskDays?: number;
@@ -180,6 +183,22 @@ function route(j: JourneyInput): Journey {
     // Past target but the ship date still holds: most likely done and not marked yet, so ask for an update in amber.
     const catchUp = late && j.riskDays === 0;
     const risk = j.riskDays ?? 0;
+    // The PP sample is approved: the PPM with the factory comes before cutting (Dheeraj, 7 Dec 2026). Cutting can't be
+    // marked done until it is recorded, so it is the next step even when steps are late; red only when the ship date is at risk.
+    const ppm = j.ppm && (j.ppm.due.length || j.ppm.actions.length) ? j.ppm : null;
+    if (ppm && (team || qcRole)) {
+      const due = ppm.due.length > 0;
+      const names = due ? ppm.due : ppm.actions;
+      const who = names.length === 1 ? names[0] : `${names.length} styles`;
+      return { ...base, stage: "make", next: {
+        title: due ? `Hold the PPM for ${who} before cutting` : `Finish the PPM actions for ${who}`,
+        detail: due
+          ? `The PP sample is approved. Sit with the factory and agree the comments, fabric, trims, measurements and packing for bulk.${names.length > 1 ? ` ${names.join(", ")}.` : ""} Cutting is marked done only after the PPM is recorded.`
+          : `Cutting starts once the actions agreed at the PPM are done.${names.length > 1 ? ` ${names.join(", ")}.` : ""} Tick each one off as it is done.`,
+        action: { kind: "link", href: ppm.href }, label: due ? "Record the PPM" : "Open the actions",
+        tone: late && risk > 0 && !catchUp ? "bad" : "warn",
+      } };
+    }
     // Quality owns the updates from the floor (Dheeraj, 26 Oct 2026): it visits the factory and posts every step.
     if (!team) {
       return { ...base, stage: "make", next: {

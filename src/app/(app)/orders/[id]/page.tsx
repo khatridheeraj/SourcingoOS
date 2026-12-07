@@ -50,6 +50,9 @@ import { BuyerLink } from "../../buyers/buyer-link";
 import { OrderTalk, type Note } from "./order-talk";
 import { BuyerThread, type BuyerLine } from "./buyer-thread";
 import { isPartner, type Role } from "@/lib/auth-roles";
+import { cutHold, orderPpm, ppmHref, ppmStates } from "@/lib/ppm";
+import { loadPpm } from "@/lib/ppm-load";
+import { OrderPpm } from "./order-ppm";
 
 const str = (v: unknown) => (v == null ? "" : String(v));
 
@@ -73,6 +76,8 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
     .map((l) => ({ ...l, buyer_rate: priceOf.get(l.id)?.buyer_rate ?? null, factory_rate: priceOf.get(l.id)?.factory_rate ?? null }));
   // How late each factory usually runs, for the forecast; read alongside everything else.
   const paceP = loadPace();
+  // Each style's pre-production meeting: cutting waits for it (0150).
+  const ppmP = loadPpm(supabase, [id]);
   const [{ data: qc }, team, me, { data: lineStages }, { data: factoryPos }, { data: stepUps }, { data: lineFiles }, { data: shipRows }, { data: floorRows }, { data: noteRows }, { data: buyerRows }, { data: countRows }, { data: askRows }, { data: readyRows }] = await Promise.all([
     supabase
       .from("qc_checks")
@@ -321,6 +326,8 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
   const today = todayIST();
   const dm = (d: string) => dayNear(d);
   const stageRows = lineStages ?? [];
+  const ppmRead = await ppmP;
+  const ppm = ppmStates(lines, stageRows, ppmRead);
   const styleSteps = (lineId: string) => [
     ...TNA_STEPS.map((t) => ({ key: t.key, label: t.label, row: stageRows.find((r) => r.line_id === lineId && r.stage === t.key) })),
     ...stageRows.filter((r) => r.line_id === lineId && r.stage.startsWith("extra_")).map((r) => ({ key: r.stage, label: str(r.label), row: r })),
@@ -420,6 +427,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
     shipped: { any: ship.shipped > 0, all: ship.shipped > 0 && ship.toShip === 0 },
     due: due ?? null,
     riskDays: outlook?.level === "risk" ? outlook.daysLate : 0,
+    ppm: orderPpm(id, lines, ppm),
     today,
   });
   // Each style on its own: its stage and next step, so a style at one factory isn't held back by another (style-track.ts).
@@ -431,7 +439,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
       packedAll: stageReached(o.stage, "packed"), closedShort: !!o.closed_short_at,
     },
     {
-      role: me?.role, today, steps: stageRows, dispatch: seeBuyers, ship: shipRows,
+      role: me?.role, today, steps: stageRows, dispatch: seeBuyers, ship: shipRows, ppm, orderId: id,
       finalQc: new Map(lines.map((l) => [l.id, checks.find((c) => c.line_id === l.id && SHIP_QC.includes(c.kind) && !c.cancelled_at)?.result ?? ""])),
       samples: samples.threads.filter((t) => t.state === "with_team").reduce((m, t) => m.set(t.lineId, (m.get(t.lineId) ?? 0) + 1), new Map<string, number>()),
       updates: (stepUps ?? []).reduce((m, u) => m.set(u.line_id, (m.get(u.line_id) ?? 0) + 1), new Map<string, number>()),
@@ -542,6 +550,9 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
       )}
       <FactoryUpdates orderId={o.id} updates={pendingUpdates} canReview={canEnterDone(me?.role) && o.status === "open"} />
       <OrderFloor orderId={o.id} updates={floor} canPost={canEnterDone(me?.role) && o.status === "open"} />
+      <OrderPpm orderId={o.id} open={o.status === "open"} canHold={canEdit || canRecordQc(me)} today={today}
+        styles={lines.map((l) => ({ id: l.id, style: l.style, factoryId: l.factory_id ?? null, state: ppm.get(l.id)! }))}
+        meetings={ppmRead.meetings} actions={ppmRead.actions} links={ppmRead.lines} />
       <OrderStyles
         // Start again from the saved dates whenever anyone's save changes them, so stale dates on this screen can't
         // be saved over someone else's newer ones.
@@ -570,6 +581,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
         asks={asksByStyle}
         ready={readyByFactory}
         hasBuyerPo={hasBuyerPo}
+        cutHold={Object.fromEntries(lines.flatMap((l) => { const t = cutHold(l.style, ppm.get(l.id)!); return t ? [[l.id, { text: t, href: ppmHref(o.id, l.id) }]] : []; }))}
       />
       </div>
       <div data-sec="samples">

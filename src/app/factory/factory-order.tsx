@@ -14,6 +14,7 @@ import { FactoryQc, type FactoryCheck } from "./factory-qc";
 import { FactoryCounts, type FactoryCount } from "./factory-counts";
 import { FactoryDateAsk, type DateAsk } from "./factory-date-ask";
 import { FactoryReady, type ReadyNotice } from "./factory-ready";
+import { FactoryPpm, type FactoryMeeting } from "./factory-ppm";
 
 type Stage = { stage: string; label: string | null; factory_on: string | null; planned_on: string | null; done_on: string | null };
 export type PanelOrder = {
@@ -51,9 +52,9 @@ function Info({ info, lang }: { info?: StyleInfo; lang: Lang }) {
 }
 
 // One order in the factory's panel: its styles, and the factory's date for every TNA step.
-export function FactoryOrder({ order, now, companyId, updates, rounds, lang, info, po, checks = [], counts = [], asks = [], ready = [], canWrite = false }: {
+export function FactoryOrder({ order, now, companyId, updates, rounds, lang, info, po, checks = [], counts = [], asks = [], ready = [], ppm = [], canWrite = false }: {
   order: PanelOrder; now: string; companyId: string; updates: FactoryUpdate[]; rounds: FactoryRound[]; lang: Lang; info: Record<string, StyleInfo>; po?: PanelPo;
-  checks?: FactoryCheck[]; counts?: FactoryCount[]; asks?: DateAsk[]; ready?: ReadyNotice[]; canWrite?: boolean;
+  checks?: FactoryCheck[]; counts?: FactoryCount[]; asks?: DateAsk[]; ready?: ReadyNotice[]; ppm?: FactoryMeeting[]; canWrite?: boolean;
 }) {
   const router = useRouter();
   const w = words(lang);
@@ -180,6 +181,7 @@ export function FactoryOrder({ order, now, companyId, updates, rounds, lang, inf
       {released && <FactoryDateAsk order={order} asks={asks.filter((a) => a.order_id === order.order_id)} lang={lang} canWrite={canWrite} label={label} />}
       {released && <FactoryReady companyId={companyId} order={order} notices={ready.filter((r) => r.order_id === order.order_id)} counts={counts.filter((c) => order.lines.some((l) => l.id === c.line_id))} lang={lang} canWrite={canWrite} />}
       {released && <FactorySamples companyId={companyId} order={order} rounds={rounds} lang={lang} />}
+      {released && <FactoryPpm meetings={ppm} lang={lang} canWrite={canWrite} />}
       {released && <FactoryQc checks={checks} lang={lang} />}
       <Fold released={released} summary={w.allSteps(doneSteps, totalSteps)}>
       {/* On a phone: one card per style, one row per step, big date boxes. */}
