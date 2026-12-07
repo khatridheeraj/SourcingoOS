@@ -1036,8 +1036,9 @@ export default async function HomePage({ searchParams }: PageProps<"/today">) {
           supabase.rpc("release_blocker", { p_order: p.order_id, p_factory: p.factory_id }),
           supabase.rpc("po_send_blocker", { p_order: p.order_id, p_factory: p.factory_id }),
         ]);
-        // The first sentence says it, with what is missing; the PO page has the rest and the fix.
-        return (r as string | null) || (s as string | null);
+        // The first sentence says it, with what is missing; the PO page has the rest and the fix. The factory's
+        // details are kept apart: the owner may accept the factory with them pending whatever else is still to fix.
+        return { why: (r as string | null) || (s as string | null), kyc: isKycBlock(s as string | null) };
       })),
       asks.length ? supabase.from("companies").select("po_mail_test_to").eq("id", companyId).maybeSingle() : Promise.resolve({ data: null }),
     ]);
@@ -1057,10 +1058,10 @@ export default async function HomePage({ searchParams }: PageProps<"/today">) {
         what: `Factory PO to ${fname} · ${plural(fl.length, "style")} · ${qtyTotal(fl)}${value ? ` · ${lakh(value)}` : ""}${due ? ` · ships ${dm(due)}` : ""}`,
         who: `sent by ${(p.lock_requested_by && nameOf.get(p.lock_requested_by)) || "the orders team"}`,
         waited: waitedText(p.lock_requested_at!, now), old: now - Date.parse(p.lock_requested_at!) > 86_400_000,
-        orderId: o.id, factoryId: p.factory_id, factoryName: fname, blocker: blockerLine(blocks[i]),
+        orderId: o.id, factoryId: p.factory_id, factoryName: fname, blocker: blockerLine(blocks[i].why),
         // Every blocker comes with where it is fixed (blocker-fix.ts); the PO can go back meanwhile.
-        fix: blocks[i] ? fixFor(blocks[i]!, o.id, p.factory_id) ?? { href: `/orders/${o.id}/factory-po/${p.factory_id}`, label: "Open the PO" } : undefined,
-        checks: checksOf.get(p.factory_id), checksHref: `/factories/${p.factory_id}#details`, canAccept: isKycBlock(blocks[i]), testTo: (co as { po_mail_test_to: string | null } | null)?.po_mail_test_to ?? null,
+        fix: blocks[i].why ? fixFor(blocks[i].why!, o.id, p.factory_id) ?? { href: `/orders/${o.id}/factory-po/${p.factory_id}`, label: "Open the PO" } : undefined,
+        checks: checksOf.get(p.factory_id), checksHref: `/factories/${p.factory_id}#details`, canAccept: blocks[i].kyc, testTo: (co as { po_mail_test_to: string | null } | null)?.po_mail_test_to ?? null,
       });
     });
     // Factory audits waiting on the owner's decision (0146). A Not approved recommendation or a critical No already

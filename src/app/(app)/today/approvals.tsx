@@ -117,7 +117,7 @@ function Row({ a }: { a: Approval }) {
       )}
       {mode === "accept" && a.factoryId && (
         <div className="appr-confirm">
-          <p className="m-0 text-[13px]">Accept {a.factoryName} with its details or papers pending, so this PO can be approved now. The team still collects what is missing.</p>
+          <p className="m-0 text-[13px]">{a.factoryName}&apos;s details and papers aren&apos;t complete. You can accept it with them pending; the team still collects them.</p>
           <KycWaiver factoryId={a.factoryId} factory={a.factoryName ?? "the factory"} state={{ kind: "none" }} owner compact onDone={() => setMode("")} />
         </div>
       )}
