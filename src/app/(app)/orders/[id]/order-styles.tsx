@@ -13,6 +13,7 @@ import { project, shipRisk, fillEmptyTargets, startBuffer, stepDays } from "@/li
 import { FactoryLink } from "../../factories/factory-link";
 import { sizeEntries } from "@/lib/sizes";
 import { StyleDetails, type StyleDetail } from "./style-details";
+import { SplitLots, type SplitInfo } from "./split-lots";
 import { ErrorFix } from "@/components/fix-link";
 import { openHelp } from "@/components/help/help-chat";
 import { moveLateTargets } from "../quick-actions";
@@ -26,7 +27,8 @@ import { wholeText } from "@/lib/digits";
 // stitching and packing, and value-adds go out to job workers. One tap adds them to a style.
 const COMMON_EXTRAS = ["Trims in-house", "Packing material in-house", "Embroidery", "Washing"];
 
-export type StyleRow = { id: string; style: string; colour: string; qty: number; photoUrl: string | null; hasRate: boolean; fabricOrder: boolean; detail: StyleDetail };
+// split: what the Split into lots sheet shows for the style (its lots, when it has them).
+export type StyleRow = { id: string; style: string; colour: string; qty: number; photoUrl: string | null; hasRate: boolean; fabricOrder: boolean; detail: StyleDetail; split: Omit<SplitInfo, "doneSteps"> };
 export type FactoryGroup = {
   factoryId: string | null;
   factoryName: string;
@@ -662,6 +664,10 @@ export function OrderStyles({ orderId, orderNo, companyId, open, canEdit, canDon
                             techPack ? "tech pack ✓" : editable ? "tech pack" : ""].filter(Boolean).join(" · ") || "Fabric, sizes and files"}
                           {detailOpen ? "\u00a0▴" : "\u00a0▾"}
                         </button>
+                        {editable && (
+                          <SplitLots orderId={orderId} lineId={l.id} style={l.style} qty={l.qty} unit={l.fabricOrder ? "m" : "pcs"} disabled={pending || changed.length > 0}
+                            info={{ ...l.split, doneSteps: steps(l.id).filter((s) => get(l.id, s.key).done_on).map((s) => s.label) }} />
+                        )}
                         {editable && !released ? (
                           <div className="seg seg-sm w-fit" role="group" aria-label={`What ${l.style} is`}>
                             <button type="button" aria-pressed={!l.fabricOrder} disabled={pending} onClick={() => product(l, false)}>Garment</button>

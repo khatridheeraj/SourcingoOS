@@ -60,7 +60,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
   const supabase = await createClient();
   const { data: o } = await supabase
     .from("orders")
-    .select("id, company_id, order_no, edit_no, buyer_id, buyer_po, po_date, ship_date, status, merchandiser_id, notes, buyer_terms, stage, stage_at, revised_ship_date, delay_reason, closed_short_at, closed_short_by, short_reason, created_at, updated_at, order_lines(id, style, description, colour, qty, factory_id, position, photo_path, fabric, sizes, product, site_photo, site_caption, ship_date)")
+    .select("id, company_id, order_no, edit_no, buyer_id, buyer_po, po_date, ship_date, status, merchandiser_id, notes, buyer_terms, stage, stage_at, revised_ship_date, delay_reason, closed_short_at, closed_short_by, short_reason, created_at, updated_at, order_lines(id, style, description, colour, qty, factory_id, position, photo_path, fabric, sizes, product, site_photo, site_caption, ship_date, lot_group, lot_no, lot_base)")
     .eq("id", id)
     .is("order_lines.removed_at", null)
     .maybeSingle();
@@ -214,6 +214,11 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
     }
     g.lines.push({ id: l.id, style: l.style, colour: str(l.colour), qty: l.qty, photoUrl: (l.photo_path && urlByPath.get(l.photo_path)) || null, hasRate: l.factory_rate != null,
       fabricOrder: l.product === "fabric",
+      split: {
+        base: l.lot_base ?? l.style, due: str(l.ship_date || due), hasSizes: !!l.sizes && Object.keys(l.sizes).length > 0,
+        mates: l.lot_group ? lines.filter((x) => x.lot_group === l.lot_group).sort((a, z) => (a.lot_no ?? 0) - (z.lot_no ?? 0))
+          .map((x) => ({ id: x.id, style: x.style, qty: x.qty, shipDate: str(x.ship_date || due) })) : [],
+      },
       detail: {
         fabric: str(l.fabric), sizes: (l.sizes ?? {}) as Record<string, number>, shipDate: str(l.ship_date), orderDue: str(due),
         files: (lineFiles ?? []).filter((f) => f.line_id === l.id).map((f) => ({ id: f.id, kind: f.kind as LineFileKind, name: f.file_name || "File", url: urlByPath.get(f.path) ?? null })),

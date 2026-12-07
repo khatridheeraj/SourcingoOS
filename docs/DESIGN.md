@@ -44,6 +44,12 @@ These rules keep every screen consistent. Every change follows them, including t
   next step: the order's own when red, else a style that is behind. A style may ship on its own date (`order_lines.ship_date`,
   empty = the PO's); its plan works back from it. Orders has three tabs: By order, By style (`/orders/styles`), By factory
   (`/orders/factories`), all drawn with `StyleRows` (`src/components/style-rows.tsx`).
+- **Production lots** (`supabase/migrations/0149_production_lots.sql`, `src/lib/lots.ts`): a buyer wants 500 pcs made in two
+  lots, so the style is split (order page > the style > Split into lots, `SplitLots`). A lot is a style of its own named
+  "<style> Lot <n>" (`order_lines.lot_group`, `lot_no`, `lot_base`), so every style-by-style screen, the factory PO, the
+  factory's page and the buyer's page work lot by lot with nothing drawn twice. `split_line` keeps what was recorded on the
+  first lot and copies the plan to the rest; `join_lots` puts them back while the later lots have nothing recorded. Never
+  build a second lot model beside this; where the buyer's own style name matters use `lot_base` / `baseStyle()`.
 - **A step marked done carries photos of the work.** The factory's updates and Quality's visits always did; the team's done dates
   now go through `mark_steps_done` with photos in the style's folder (`step_proofs`), which the buyer sees beside the factory's.
   Final QC is exempt: its check has its own photos.

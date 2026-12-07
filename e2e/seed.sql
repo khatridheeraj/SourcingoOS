@@ -374,3 +374,12 @@ select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1');
 select public.decide_factory_audit('41000000-0000-0000-0000-000000000001', 'approved', null, null);
 select public.tick_audit_action(id, true) from public.factory_audit_actions where audit_id = '41000000-0000-0000-0000-000000000001' and position = 1;
 reset role;
+
+-- Production lots: the top is made in two lots, the second shipping three weeks later, so every screen is
+-- crawled with lots on it.
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a3');
+select public.split_line(l.id, jsonb_build_array(jsonb_build_object('qty', 700, 'ship_date', ''),
+                                                  jsonb_build_object('qty', 500, 'ship_date', (current_date + 60)::text)))
+from public.order_lines l where l.style = 'MR-TOP-11';
+reset role;
