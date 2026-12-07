@@ -1,3 +1,4 @@
+import { deliveryByLine } from "@/lib/lots";
 import Link from "next/link";
 import type { Gaps } from "@/lib/factory-kyc";
 import { FactoryLink } from "@/app/(app)/factories/factory-link";
@@ -49,7 +50,7 @@ export default async function FactoryPoPage({ params }: PageProps<"/orders/[id]/
   if (!canEditOrders(me?.role) || !me?.companyId) redirect("/");
   const supabase = await createClient();
   const [{ data: o }, { data: f }, { data: pos }, { data: co }, { data: prices }, { data: withPo }] = await Promise.all([
-    supabase.from("orders").select("id, order_no, buyer_po, ship_date, revised_ship_date, status, order_lines(id, style, description, colour, qty, fabric, sizes, factory_id, position, photo_path, product)")
+    supabase.from("orders").select("id, order_no, buyer_po, ship_date, revised_ship_date, status, order_lines(id, style, description, colour, qty, fabric, sizes, factory_id, position, photo_path, product, ship_date)")
       .eq("id", id).is("order_lines.removed_at", null).maybeSingle(),
     supabase.from("factories").select("id, name, city, contact_name, phone, tally_ledger, address, gstin, email").eq("id", factoryId).maybeSingle(),
     supabase.from("factory_pos").select("factory_id, released_at, buffer_days, created_at, po_no, delivery_note, lock_requested_at, lock_requested_by, lock_note, lock_note_at, mail_to, mail_cc, mail_requested_at, mailed_at, last_mailed_at, follow_ups, reply_at, reply_text, accepted_at, accepted_via, accept_note").eq("order_id", id).order("created_at"),
@@ -179,7 +180,7 @@ export default async function FactoryPoPage({ params }: PageProps<"/orders/[id]/
           factory: { name: f.name, address: f.address || f.city, gstin: vendorGstin || null, phone: f.phone, contact: f.contact_name, email: f.email },
           lines: lines.map((l) => ({ id: l.id, style: l.style, description: l.description, colour: l.colour, fabric: l.fabric, qty: l.qty, sizes: l.sizes, product: l.product,
             rate: rateOf.get(l.id) ?? null, photo: (l.photo_path && photoOf.get(l.photo_path)) || null })),
-          paymentDays: terms?.days ?? 60, delivery: po?.delivery_note || (readyBy ? short(readyBy) : "As agreed"), keyDates, accepted,
+          paymentDays: terms?.days ?? 60, delivery: po?.delivery_note || deliveryByLine(lines, due, po?.buffer_days ?? null) || (readyBy ? short(readyBy) : "As agreed"), keyDates, accepted,
         }} />
     </>
   );

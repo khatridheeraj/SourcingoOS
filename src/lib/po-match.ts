@@ -1,6 +1,8 @@
 // Is a buyer PO the same as an order already entered? A PO number alone is not enough: buyers reuse numbers,
 // and an order's number can be typed wrong. The styles decide.
 
+import { baseStyle } from "./lots.ts";
+
 // A style with only its letters and digits, lower case: "AV-135", "av 135" and "AV135" match.
 export const styleKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
@@ -23,7 +25,8 @@ export function comparePo(poStyles: string[], orderStyles: string[]): PoComparis
     return seen;
   };
   const po = uniq(poStyles);
-  const order = uniq(orderStyles);
+  // A style split into production lots is still the one style on the buyer's PO.
+  const order = uniq(orderStyles.map(baseStyle));
   const shared = [...po].filter(([k]) => order.has(k)).map(([, s]) => s);
   const onlyPo = [...po].filter(([k]) => !order.has(k)).map(([, s]) => s);
   const onlyOrder = [...order].filter(([k]) => !po.has(k)).map(([, s]) => s);

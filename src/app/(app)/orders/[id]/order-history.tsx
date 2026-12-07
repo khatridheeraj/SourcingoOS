@@ -74,6 +74,11 @@ export async function OrderHistory({ orderId }: { orderId: string }) {
     }
     const isOrder = r.table_name === "orders";
     const style = String((r.after ?? r.before)?.style ?? "");
+    // Production lots: a split adds the later lots and renames the first; joining back sets the later lots aside.
+    if (!isOrder && r.action === "insert" && r.after?.lot_group) return `Split off ${style}`;
+    if (!isOrder && r.after?.lot_group && r.after?.removed_at && !r.before?.removed_at) return `Joined ${style} back into ${String(r.after.lot_base ?? "its style")}`;
+    if (!isOrder && r.after?.lot_group && !r.before?.lot_group) return `Split ${String(r.before?.style ?? style)} into lots: this is now ${style}, ${show("qty", r.after?.qty)}`;
+    if (!isOrder && r.before?.lot_group && !r.after?.lot_group && !r.after?.removed_at) return `Joined the lots back into ${style}, ${show("qty", r.after?.qty)}`;
     if (r.action === "insert") return isOrder ? "Entered the order" : `Added style ${style}`;
     if (r.action === "delete") return isOrder ? "Deleted the order" : `Removed style ${style}`;
     if (!isOrder && r.after?.removed_at && !r.before?.removed_at) return `Removed style ${style}`;

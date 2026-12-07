@@ -7,6 +7,7 @@ The owner changes a person's role and switches on Team. Three switches exist: **
 | | Owner | Manager | Merchandiser | Assistant merchandiser | Accounts | Quality | Buyer's page | Factory's page |
 |---|---|---|---|---|---|---|---|---|
 | Orders, styles, TNA, samples, team notes | Change | Change | Change | Change | Change | See, enter done dates | Own orders' progress | Own POs and steps |
+| Split a style into production lots, join them back | Yes | Yes | Yes | Yes | Yes | No | Sees each lot | Sees each lot |
 | Buyer shown as | Name | Name | Name | Code only | Name | Code only | Itself | Never |
 | Factory rate, factory POs (send for approval) | Yes | Yes | Yes | Yes | Yes | No | No | Own POs |
 | Approve a factory PO | Yes | No | No | No | No | No | No | Accepts it |

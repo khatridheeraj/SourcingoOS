@@ -12,6 +12,7 @@ import { buyerOverdue, NO_WARNINGS, orderWarnings, type OrderWarnings, type Over
 import { PO_FILE_TYPES, PO_MAX_BYTES, type StoredFile } from "@/lib/po-files";
 import { personName } from "@/lib/names";
 import { sizeEntries } from "@/lib/sizes";
+import { lotProblem, splitSizes, type LotInput } from "@/lib/lots";
 import { createClient } from "@/lib/supabase/server";
 
 export type OrderInput = {
@@ -229,6 +230,39 @@ export async function setStyleShipDate(orderId: string, lineId: string, date: st
   if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Pick the date from the calendar." };
   const supabase = await createClient();
   const { error } = await supabase.rpc("set_line_ship_date", { p_line: lineId, p_date: date || null });
+  if (error) return { error: friendly(error) };
+  revalidatePath("/");
+  revalidatePath(`/orders/${orderId}`);
+  return {};
+}
+
+// Splits a style into production lots: each lot is then planned, checked and shipped on its own, while the buyer's
+// PO, the rates and the order's total stay as they are. The first lot keeps everything already recorded on the style.
+export async function splitStyle(orderId: string, lineId: string, lots: LotInput[]): Promise<{ error?: string; lots?: number }> {
+  const me = await getMe();
+  if (!canEditOrders(me?.role)) return { error: "Only the orders team splits a style into lots." };
+  const supabase = await createClient();
+  const { data: line } = await supabase.from("order_lines").select("id, qty, sizes, product").eq("id", lineId).eq("order_id", orderId).is("removed_at", null).maybeSingle();
+  if (!line) return { error: "That style is not on this order any more. Reload the page." };
+  const problem = lotProblem(line.qty, lots, line.product === "fabric" ? "m" : "pcs");
+  if (problem) return { error: problem };
+  const qtys = lots.map((l) => Number(l.qty));
+  const sizes = splitSizes(line.sizes as Record<string, number> | null, qtys);
+  const { error } = await supabase.rpc("split_line", {
+    p_line: lineId, p_lots: lots.map((l, i) => ({ qty: qtys[i], ship_date: l.ship_date, ...(sizes ? { sizes: sizes[i] } : {}) })),
+  });
+  if (error) return { error: friendly(error) };
+  revalidatePath("/");
+  revalidatePath(`/orders/${orderId}`);
+  return { lots: lots.length };
+}
+
+// Puts a style's lots back into one, while nothing has been recorded on the later lots.
+export async function joinLots(orderId: string, lineId: string): Promise<{ error?: string }> {
+  const me = await getMe();
+  if (!canEditOrders(me?.role)) return { error: "Only the orders team joins lots." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("join_lots", { p_line: lineId });
   if (error) return { error: friendly(error) };
   revalidatePath("/");
   revalidatePath(`/orders/${orderId}`);

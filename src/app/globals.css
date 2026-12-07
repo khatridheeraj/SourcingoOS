@@ -668,6 +668,18 @@ main:focus { outline: none; }
   .sheet-body { padding: 18px 20px 20px; }
   .sheet .grabber { display: none; }
   .sheet-acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+  /* Production lots: one row per lot in the Split sheet, and a style's lots at a glance. */
+  .lot-rows { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+  .lot-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1.3fr); gap: 8px; align-items: end; }
+  .lot-rows.can-drop .lot-row { grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1.3fr) 32px; }
+  .lot-row > b { font-size: 13.5px; line-height: 38px; white-space: nowrap; }
+  .lot-row .inp { width: 100%; min-width: 0; }
+  .lot-row .btn { height: 38px; padding: 0; }
+  .lot-list { list-style: none; margin: 12px 0 0; padding: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .lot-list li { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 10px; padding: 10px 12px; font-size: 13.5px; border-top: 1px solid var(--line); }
+  .lot-list li:first-child { border-top: 0; }
+  .lot-list li.is-me { background: var(--surface-2); }
+  .lot-list li span:last-child { color: var(--muted); font-size: 12.5px; }
   .toasts { position: fixed; z-index: 60; left: 16px; right: 16px; bottom: 24px; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; }
   .toast {
     display: flex; align-items: center; gap: 10px; padding: 11px 16px 11px 12px; border-radius: 14px; font-size: 14px; font-weight: 500;
