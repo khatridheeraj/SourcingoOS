@@ -343,7 +343,7 @@ function TallyMatch({ what, no, total, tally, none, fix }: {
   if (elsewhere) {
     return (
       <div className="tally-match bad" role="alert">
-        <p>Bill {tally.no} is <b>{money(tally.amount)}</b> in Tally and {elsewhere}, so <b>{money(left)}</b> is left: {rs(-diff)} less than this.</p>
+        <p>Bill {tally.no} is <b>{money(tally.amount)}</b> in Tally and {elsewhere}, so <b>{money(left)}</b> is left. This comes to {rs(-diff)} more.</p>
         {typeof fix === "string" ? <p className="mt-0.5">{fix}</p> : fix}
       </div>
     );
