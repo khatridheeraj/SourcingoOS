@@ -140,7 +140,11 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
     : [{ data: [] }, { data: [] }, { data: null }, { data: null }, { data: null }, { data: null }];
   const ewayLimits = ewayRules(ewayRow?.eway_rules);
   const buyerZone = (buyerEway?.eway_zone ?? null) as EwayZone | null;
-  const tallyBills: TallyBills = { purchases: tallyRaw?.purchases ?? [], sales: tallyRaw?.sales ?? [], buyerInTally: !!tallyRaw?.buyer_in_tally };
+  const tallyBills: TallyBills = {
+    purchases: (tallyRaw?.purchases ?? []).map((b: TallyBills["purchases"][number]) => ({ ...b, taken: Number(b.taken ?? 0), on: b.on ?? [] })),
+    shares: (tallyRaw?.shares ?? []).map((s: TallyBills["shares"][number]) => ({ ...s, others: Number(s.others) })),
+    sales: tallyRaw?.sales ?? [], buyerInTally: !!tallyRaw?.buyer_in_tally,
+  };
   // Only this order's photos: reading the whole company's list stopped at 1,000 rows and dropped the newest.
   const { data: dPhotos } = dRows?.length
     ? await supabase.from("dispatch_photos").select("dispatch_id, path").in("dispatch_id", dRows.map((d) => d.id)).order("created_at")

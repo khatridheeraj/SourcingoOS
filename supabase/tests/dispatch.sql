@@ -52,7 +52,7 @@ do $$ begin
   if (select invoice_due_at - purchased_at from public.dispatches) <> interval '4 hours' then raise exception 'invoice not due in 4 hours'; end if;
 end $$;
 select pg_temp.expect_error(format($$select public.record_purchase('{"order_id":"%s","factory_id":"20000000-0000-0000-0000-000000000001","bill_no":"kk/9 ","bill_date":"2026-10-11","lines":[{"line_id":"%s","qty":1,"purchase_rate":1}]}')$$, :'ord', :'k1'),
-  'Bill kk/9 of this factory is already on a dispatch.');
+  'Bill kk/9 already has K-1 on it (%). Record each style once per bill.');
 
 -- Steps must go in order.
 select pg_temp.expect_error(format($$select public.record_eway_bill('%s', '{"no":"123456789012","date":"2026-10-11","path":"x"}')$$, :'d1'), 'Make the invoice first.');
