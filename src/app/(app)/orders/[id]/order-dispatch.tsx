@@ -26,8 +26,11 @@ const boughtLabel = (unit: string) => (unit === "m" ? "Metres bought" : unit ===
 export type DispatchFactory = { id: string; name: string; lines: { id: string; style: string; colour: string; qty: number; factoryRate: string; buyerRate: string }[] };
 // Bills in Tally that no dispatch has taken yet (the order's factories' purchase bills and its buyer's invoices),
 // to check a typed number against. Not shown as a list. buyerInTally: the buyer has a Tally ledger, so its invoice is picked up by itself.
+// A factory bill can cover several of our orders (0152): taken is what other dispatches already hold of it, on their orders.
+// shares: this order's dispatches whose bill is shared, with the other orders and what they hold.
 export type TallyBills = {
-  purchases: { factory_id: string; no: string; date: string; amount: number }[];
+  purchases: { factory_id: string; no: string; date: string; amount: number; taken: number; on: string[] }[];
+  shares: { dispatch_id: string; on: string[]; others: number }[];
   sales: { no: string; date: string; amount: number; eway: string | null }[];
   buyerInTally: boolean;
 };
@@ -193,7 +196,9 @@ export function OrderDispatch({ eway, orderId, orderNo, companyId, open, owner, 
           const unit = unitOver(d.lines.map((l) => unitOfStyle.get(l.style) ?? "pcs"));
           const invoiceLate = !d.invoicedAt && Date.parse(d.invoiceDueAt) < now;
           const billTotal = Math.round(d.purchaseTaxable + d.purchaseGst);
-          const tallyOff = d.purchaseTallyAmount != null && Math.abs(d.purchaseTallyAmount - billTotal) > 1;
+          // One bill can cover several orders: Tally's total is checked against all its shares together.
+          const share = tally.shares.find((s) => s.dispatch_id === d.id);
+          const billGap = d.purchaseTallyAmount == null ? 0 : paise(d.purchaseTallyAmount - billTotal - (share?.others ?? 0));
           const grnLate = !!d.shippedAt && !d.grnAt && !!d.grnDueOn && d.grnDueOn < today;
           // Accounts can make one Tally invoice for several parts.
           const shared = d.invoiceNo ? dispatches.flatMap((x, xi) => xi !== di && x.invoiceNo?.toLowerCase() === d.invoiceNo!.toLowerCase() ? [xi] : []) : [];
@@ -204,7 +209,10 @@ export function OrderDispatch({ eway, orderId, orderNo, companyId, open, owner, 
                 <span className="muted text-[13px]">{day(d.billDate)} · {qty(pcs)} {unit} · {money(billTotal)} with GST</span>
                 {d.purchaseTallyAmount == null
                   ? <span className="chip" title="Linked by itself once Accounts books this bill in Tally.">Not in Tally yet</span>
-                  : tallyOff ? <span className="chip bad">Tally says {money(d.purchaseTallyAmount)}</span> : <span className="chip ok">In Tally</span>}
+                  : billGap < -1 ? <span className="chip bad">Tally says {money(d.purchaseTallyAmount)}</span>
+                  : billGap > 1 ? <span className="chip warn" title={`Bill ${d.billNo} is ${money(d.purchaseTallyAmount)} in Tally. If the rest is for another order, record it on that order with the same bill number.`}>{money(billGap)} of the bill on no order yet</span>
+                  : <span className="chip ok">In Tally</span>}
+                {share && <span className="muted text-[13px]">One bill with {share.on.join(", ")}</span>}
                 <span className="ml-auto flex flex-wrap gap-2">
                   <a href={`/goods/${d.id}/packing`} className="btn sm">Packing list</a>
                   <a href={`/goods/${d.id}/challan`} className="btn sm">Delivery challan</a>
@@ -275,7 +283,7 @@ const paise = (x: number) => Math.round(x * 100) / 100;
 // Rupees with paise when there are any: ₹15,977.50, ₹3,35,528.
 const rs = (x: number) => money(x);
 
-type TallyBill = { no: string; date: string; amount: number };
+type TallyBill = { no: string; date: string; amount: number; taken?: number; on?: string[] };
 
 // Copies of the factory's bill and our sales invoice as printed from Tally (a PDF or a photo), kept on record.
 // Either can be added or replaced at any time, even after Tally has filled in the numbers.
@@ -316,8 +324,30 @@ function TallyMatch({ what, no, total, tally, none, fix }: {
   what: string; no: string; total: number; tally: TallyBill | undefined; none: string; fix?: React.ReactNode;
 }) {
   if (!tally) return <p className="tally-match none">{none}</p>;
-  const diff = paise(tally.amount - total);
-  if (Math.abs(diff) <= 1) return <p className="tally-match ok" role="status">✓ Matches {what.toLowerCase()} {no} in Tally.</p>;
+  // Part of the bill already on other orders: this one is checked against what is left.
+  const taken = tally.taken ?? 0;
+  const left = paise(tally.amount - taken);
+  const diff = paise(left - total);
+  const elsewhere = taken > 1 && tally.on?.length ? `${money(Math.round(taken))} of it is on ${tally.on.join(", ")}` : "";
+  if (Math.abs(diff) <= 1) {
+    return <p className="tally-match ok" role="status">✓ Matches {elsewhere ? "the rest of " : ""}{what.toLowerCase()} {no} in Tally{elsewhere && ` (${elsewhere})`}.</p>;
+  }
+  // A factory bill can cover goods on several orders, so less than the bill is fine: the rest goes on the other order.
+  if (what === "Bill" && diff > 0) {
+    return (
+      <p className="tally-match none" role="status">
+        Bill {tally.no} is {money(tally.amount)} in Tally{elsewhere && `, ${elsewhere}`}. {rs(diff)} of it is still on no order. If that is for another order, record it there with the same bill number.
+      </p>
+    );
+  }
+  if (elsewhere) {
+    return (
+      <div className="tally-match bad" role="alert">
+        <p>Bill {tally.no} is <b>{money(tally.amount)}</b> in Tally and {elsewhere}, so <b>{money(left)}</b> is left. This comes to {rs(-diff)} more.</p>
+        {typeof fix === "string" ? <p className="mt-0.5">{fix}</p> : fix}
+      </div>
+    );
+  }
   return (
     <div className="tally-match bad" role="alert">
       <p>{what} {tally.no} is <b>{money(tally.amount)}</b> in Tally, {rs(Math.abs(diff))} {diff > 0 ? "more" : "less"} than this.</p>
