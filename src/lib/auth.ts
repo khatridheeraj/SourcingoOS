@@ -30,6 +30,6 @@ export const getMe = cache(async (): Promise<Me | null> => {
 export async function requireBuyerDetails(opts: { quality?: boolean } = {}) {
   const me = await getMe();
   if (opts.quality && me?.role === "quality") return me;
-  if (!me || !canEdit(me.role) || !canDo(me, "buyers")) redirect("/");
+  if (!me || !canEdit(me.role) || !canDo(me, "buyers")) redirect("/?denied=1");
   return me;
 }
