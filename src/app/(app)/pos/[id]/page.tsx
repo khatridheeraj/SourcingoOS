@@ -23,7 +23,7 @@ export default async function IncomingPoPage({ params, searchParams }: PageProps
   const { id } = await params;
   const { buyer: added } = await searchParams;
   const me = await getMe();
-  if (!canEditOrders(me?.role)) redirect("/");
+  if (!canEditOrders(me?.role)) redirect("/?denied=1");
   const supabase = await createClient();
   const { data: po } = await supabase.from("incoming_pos")
     .select("id, source, email_from, email_subject, email_body, received_at, closed_at, files, status, read, read_error, read_at, updated_at, buyer_id, buyer_po, order_id, orders!incoming_pos_order_fkey(order_no)")

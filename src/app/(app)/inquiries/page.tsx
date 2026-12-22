@@ -25,7 +25,7 @@ const lakh = (n: number) => (n >= 100_000 ? `₹${(n / 100_000).toFixed(n >= 1_0
 
 export default async function InquiriesPage({ searchParams }: PageProps<"/inquiries">) {
   const me = await getMe();
-  if (!canEditOrders(me?.role) || !me?.companyId) redirect("/");
+  if (!canEditOrders(me?.role) || !me?.companyId) redirect("/?denied=1");
   const sp = await searchParams;
   const view = VIEWS.some((t) => t.key === sp.show) ? String(sp.show) : "open";
   const q = typeof sp.q === "string" ? sp.q.trim().toLowerCase() : "";

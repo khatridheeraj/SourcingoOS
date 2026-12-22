@@ -1,3 +1,4 @@
+import { DeniedNote } from "@/components/denied-note";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { HelpChat } from "@/components/help/help-chat";
@@ -152,6 +153,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       {canRecordQc(me) && <QcSheet />}
       <Toaster />
       <Suspense fallback={null}><SegScroll /></Suspense>
+      <Suspense fallback={null}><DeniedNote /></Suspense>
     </div>
   );
 }

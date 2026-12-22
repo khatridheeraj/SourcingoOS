@@ -14,7 +14,7 @@ const VIA: Record<string, string> = { whatsapp: "on WhatsApp", email: "by email"
 export default async function BuyerUpdatePage({ params }: PageProps<"/buyers/updates/[id]">) {
   const { id } = await params;
   const me = await getMe();
-  if (!canEditOrders(me?.role)) redirect("/");
+  if (!canEditOrders(me?.role)) redirect("/?denied=1");
   const { buyers } = await loadUpdateBuyers(me?.companyId);
   const b = buyers.find((x) => x.id === id);
   if (!b) notFound();

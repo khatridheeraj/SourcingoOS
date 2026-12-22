@@ -26,7 +26,7 @@ type Row = {
 // Every lot of goods between the factory and the buyer: what is with us and for how long, and what is on its way.
 export default async function GoodsPage({ searchParams }: PageProps<"/goods">) {
   const me = await getMe();
-  if (!canEditOrders(me?.role) || !me?.companyId) redirect("/");
+  if (!canEditOrders(me?.role) || !me?.companyId) redirect("/?denied=1");
   const sp = await searchParams;
   const tab = sp.show === "on-way" ? "on-way" : "with-us";
   const supabase = await createClient();

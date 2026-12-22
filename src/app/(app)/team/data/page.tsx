@@ -11,7 +11,7 @@ import "@/components/ops.css";
 // and what keeps the system safe.
 export default async function DataPage() {
   const me = await getMe();
-  if (!me?.companyId || !can(me, "export")) redirect("/");
+  if (!me?.companyId || !can(me, "export")) redirect("/?denied=1");
   const owner = me.role === "owner";
   const list = EXPORTS.filter((e) => (!e.money || can(me, "money")) && (!e.buyers || can(me, "buyers")));
   const backups = owner ? await loadBackups() : [];

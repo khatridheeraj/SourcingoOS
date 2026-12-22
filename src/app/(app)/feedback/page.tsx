@@ -21,7 +21,7 @@ type Ask = { id: string; question: string; page: string | null; topic: string | 
 // and the sender sees the answer in Help. Claude reads new notes every morning and writes a suggested fix on each.
 export default async function FeedbackPage({ searchParams }: PageProps<"/feedback">) {
   const me = await getMe();
-  if (me?.role !== "owner") redirect("/today");
+  if (me?.role !== "owner") redirect("/today?denied=1");
   const sp = await searchParams;
   const show = TABS.some((t) => t.key === sp.show) ? String(sp.show) : "new";
   const supabase = await createClient();

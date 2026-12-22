@@ -18,7 +18,7 @@ export default async function PpmPage({ params }: PageProps<"/ppm/[id]">) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const me = await getMe();
-  if (!canEnterDone(me?.role) || !me?.companyId) redirect("/");
+  if (!canEnterDone(me?.role) || !me?.companyId) redirect("/?denied=1");
   const supabase = await createClient();
   const { data: m } = await supabase.from("ppm_meetings")
     .select("id, order_id, factory_id, ref_no, held_on, place, our_people, factory_people, outcome, points, notes, photos, pdf_path, created_by, created_at, cancelled_at, cancel_reason")

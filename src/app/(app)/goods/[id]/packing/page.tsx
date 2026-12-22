@@ -14,7 +14,7 @@ export default async function PackingPage({ params }: PageProps<"/goods/[id]/pac
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const me = await getMe();
-  if (!canEditOrders(me?.role) || !me?.companyId) redirect("/");
+  if (!canEditOrders(me?.role) || !me?.companyId) redirect("/?denied=1");
   const supabase = await createClient();
   const { data: d } = await supabase.from("dispatches").select("id, order_id, invoice_no, challan_no, shipped_at, invoiced_at, cartons, cancelled_at").eq("id", id).maybeSingle();
   if (!d || d.cancelled_at) notFound();

@@ -14,7 +14,7 @@ export default async function ChallanPage({ params }: PageProps<"/goods/[id]/cha
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const me = await getMe();
-  if (!canEditOrders(me?.role) || !me?.companyId) redirect("/");
+  if (!canEditOrders(me?.role) || !me?.companyId) redirect("/?denied=1");
   const supabase = await createClient();
   const { data: d } = await supabase.from("dispatches")
     .select("id, order_id, factory_id, purchase_bill_no, invoice_no, invoiced_at, eway_bill_no, eway_skip, transporter, vehicle_no, lr_no, lr_date, cartons, shipped_at, challan_no, challan_at, cancelled_at")

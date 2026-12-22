@@ -8,7 +8,7 @@ import { InquiryForm } from "../inquiry-form";
 
 export default async function NewInquiryPage() {
   const me = await getMe();
-  if (!canEditOrders(me?.role) || !me?.companyId) redirect("/");
+  if (!canEditOrders(me?.role) || !me?.companyId) redirect("/?denied=1");
   const o = await formOptions();
   return (
     <>

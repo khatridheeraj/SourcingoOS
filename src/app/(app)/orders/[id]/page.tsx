@@ -9,8 +9,8 @@ import { areaOf, journey, shipClock } from "@/lib/journey";
 import { fixFor } from "@/lib/blocker-fix";
 import { fileNamesStyle, styleKey } from "@/lib/po-match";
 import { Outlook, PhotoStack, ShipClock } from "@/components/order-ui";
-import { StyleCounts, StyleRows } from "@/components/style-rows";
-import { orderFromStyles, styleCounts, styleStates } from "@/lib/style-track";
+import { StyleRows } from "@/components/style-rows";
+import { orderFromStyles, styleStates } from "@/lib/style-track";
 import { OrderJourney } from "./order-journey";
 import { createClient } from "@/lib/supabase/server";
 import { OrderForm } from "../order-form";
@@ -532,7 +532,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
       <div data-sec="tna">
       {lines.length > 1 && o.status === "open" && (
         <section className="mb-5" aria-label="Every style, where it is">
-          <StyleCounts c={{ ...styleCounts(states), total: states.length }} />
+          {/* The four counts take a whole phone screen here; the hero and next step already say what is late. */}
           {groups.map((g) => (
             <div key={g.factoryId ?? "none"} className="sgroup">
               <div className="sgroup-h">

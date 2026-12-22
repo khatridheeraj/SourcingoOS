@@ -24,7 +24,7 @@ export default async function ExportPage({ params }: PageProps<"/goods/[id]/expo
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const me = await getMe();
-  if (!canEditOrders(me?.role) || !me?.companyId) redirect("/");
+  if (!canEditOrders(me?.role) || !me?.companyId) redirect("/?denied=1");
   const supabase = await createClient();
   const { data: d } = await supabase.from("dispatches")
     .select("id, order_id, invoice_no, invoiced_at, shipped_at, cartons, cancelled_at, export").eq("id", id).maybeSingle();

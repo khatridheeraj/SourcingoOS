@@ -11,7 +11,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export default async function BuyerPeoplePage({ params }: PageProps<"/buyers/[id]/people">) {
   const { id } = await params;
   const me = await getMe();
-  if (!canEditOrders(me?.role)) redirect("/");
+  if (!canEditOrders(me?.role)) redirect("/?denied=1");
   if (!UUID.test(id)) notFound();
   const supabase = await createClient();
   const [{ data: b }, { data: n }, { data: rows }] = await Promise.all([

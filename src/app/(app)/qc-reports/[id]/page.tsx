@@ -20,7 +20,7 @@ export default async function QcReportPage({ params }: PageProps<"/qc-reports/[i
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const me = await getMe();
-  if (!canEnterDone(me?.role) || !me?.companyId) redirect("/");
+  if (!canEnterDone(me?.role) || !me?.companyId) redirect("/?denied=1");
   const supabase = await createClient();
   const { data: r } = await supabase.from("qc_reports")
     .select("id, kind, ref_no, verdict, summary, body, created_at, created_by, check_id, order_id, line_id, qc_checks(kind, checked_on, cancelled_at, cancel_reason)")

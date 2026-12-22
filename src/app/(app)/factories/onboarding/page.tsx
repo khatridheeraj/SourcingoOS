@@ -19,7 +19,7 @@ type Card = { id: string; name: string; place: Place };
 // waited there. The stage comes only from pipelineStage() in src/lib/factory-pipeline.ts. Re-audits due sit below.
 export default async function OnboardingPage() {
   const me = await getMe();
-  if (!canEditOrders(me?.role)) redirect("/");
+  if (!canEditOrders(me?.role)) redirect("/?denied=1");
   const supabase = await createClient();
   const company = me?.companyId ?? NO_COMPANY;
   const today = todayIST();

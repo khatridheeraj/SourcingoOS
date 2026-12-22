@@ -13,7 +13,7 @@ const time = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digi
 // One bell for changes: what moved on the orders in the last 14 days, newest first, never your own doing.
 export default async function NotificationsPage() {
   const me = await getMe();
-  if (!me?.role || !me.companyId || isPartner(me.role)) redirect("/");
+  if (!me?.role || !me.companyId || isPartner(me.role)) redirect("/?denied=1");
   const supabase = await createClient();
   const [{ data, error }, { data: settings }] = await Promise.all([
     supabase.rpc("bell", { p_limit: 150 }),

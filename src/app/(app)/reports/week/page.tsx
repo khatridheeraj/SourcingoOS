@@ -16,7 +16,7 @@ const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 // QC results, what came in, and who did the work. Monday to Sunday, India time.
 export default async function WeekPage({ searchParams }: PageProps<"/reports/week">) {
   const me = await getMe();
-  if (!canLead(me?.role) || !me?.companyId) redirect("/reports");
+  if (!canLead(me?.role) || !me?.companyId) redirect("/reports?denied=1");
   const sp = await searchParams;
   const today = todayIST();
   const back = sp.w === "1" ? 1 : 0;

@@ -10,7 +10,7 @@ import "@/components/ops.css";
 
 export default async function TeamPage() {
   const me = await getMe();
-  if (me?.role !== "owner") redirect("/");
+  if (me?.role !== "owner") redirect("/?denied=1");
   const supabase = await createClient();
   const [team, invites, factories, buyers, { data: phones }] = await Promise.all([loadTeam(), loadInvites(), loadFactories(), loadBuyers(),
     supabase.from("team_whatsapp").select("user_id, number").eq("company_id", me.companyId!)]);

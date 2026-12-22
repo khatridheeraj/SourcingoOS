@@ -6,7 +6,7 @@ import { MARKER_PHOTOS_ON } from "@/lib/features";
 // (public/markerpilot/index.html, built by markerpilot/build-page.cjs); it saves styles and reads photos through /api/markers.
 export default async function MarkersPage() {
   const me = await getMe();
-  if (!canEditOrders(me?.role)) redirect("/");
+  if (!canEditOrders(me?.role)) redirect("/?denied=1");
   return (
     <>
       <div className="head">

@@ -22,7 +22,7 @@ const lakh = (n: number) => (n >= 1e7 ? `₹${(n / 1e7).toFixed(2)} Cr` : n >= 1
 export default async function CalendarPage({ searchParams }: PageProps<"/calendar">) {
   const sp = await searchParams;
   const me = await getMe();
-  if (!me?.role || isPartner(me.role)) redirect("/today");
+  if (!me?.role || isPartner(me.role)) redirect("/today?denied=1");
   const companyId = me.companyId ?? NO_COMPANY;
   const supabase = await createClient();
   const today = todayIST();

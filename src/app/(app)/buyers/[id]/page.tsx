@@ -18,9 +18,9 @@ export default async function BuyerPage({ params, searchParams }: PageProps<"/bu
   const { id } = await params;
   const sp = await searchParams;
   const me = await getMe();
-  if (!canEditOrders(me?.role)) redirect("/");
+  if (!canEditOrders(me?.role)) redirect("/?denied=1");
   if (!UUID.test(id)) notFound();
-  if (!can(me, "buyers")) redirect("/buyers");
+  if (!can(me, "buyers")) redirect("/buyers?denied=1");
   const supabase = await createClient();
   const [{ data: b }, { data: n }, files, { count: open }] = await Promise.all([
     supabase.from("buyers").select("id, code, active").eq("company_id", me?.companyId ?? "").eq("id", id).maybeSingle(),

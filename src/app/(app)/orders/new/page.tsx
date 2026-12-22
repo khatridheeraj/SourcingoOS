@@ -9,7 +9,7 @@ import { formOptions } from "../options";
 
 export default async function NewOrderPage({ searchParams }: PageProps<"/orders/new">) {
   const me = await getMe();
-  if (!canEditOrders(me?.role)) redirect("/");
+  if (!canEditOrders(me?.role)) redirect("/?denied=1");
   const sp = await searchParams;
   // Made from a buyer inquiry: its buyer, merchandiser and what was asked for come in, and the inquiry is marked converted on save.
   const inquiryId = typeof sp.inquiry === "string" && /^[0-9a-f-]{36}$/i.test(sp.inquiry) ? sp.inquiry : "";

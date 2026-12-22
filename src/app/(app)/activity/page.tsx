@@ -14,7 +14,7 @@ const ACTIONS = { insert: "Added", update: "Changed", delete: "Deleted" };
 // Every change anyone has made, for the owner. Entries are permanent: nobody can edit or delete them.
 export default async function ActivityPage({ searchParams }: PageProps<"/activity">) {
   const me = await getMe();
-  if (me?.role !== "owner" || !me.companyId) redirect("/");
+  if (me?.role !== "owner" || !me.companyId) redirect("/?denied=1");
   const company = me.companyId;
   const sp = await searchParams;
   const f = readFilters(sp);

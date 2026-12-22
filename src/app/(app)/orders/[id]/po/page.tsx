@@ -16,7 +16,7 @@ export default async function OrderPoPage({ params }: PageProps<"/orders/[id]/po
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const me = await getMe();
-  if (!canEditOrders(me?.role) || !me?.companyId) redirect("/");
+  if (!canEditOrders(me?.role) || !me?.companyId) redirect("/?denied=1");
   const supabase = await createClient();
   const [{ data: o }, { data: co }, { data: prices }] = await Promise.all([
     supabase.from("orders").select("id, order_no, buyer_id, buyer_po, po_date, ship_date, buyer_terms, created_at, order_lines(id, style, description, colour, qty, fabric, sizes, position, product)")

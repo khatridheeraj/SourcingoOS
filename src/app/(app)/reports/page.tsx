@@ -14,7 +14,7 @@ const tone = (a: number, b: number) => (!b ? "" : a / b >= 0.9 ? "text-ok" : a /
 
 export default async function ReportsPage({ searchParams }: PageProps<"/reports">) {
   const me = await getMe();
-  if (!canEditOrders(me?.role) || !me?.companyId) redirect("/");
+  if (!canEditOrders(me?.role) || !me?.companyId) redirect("/?denied=1");
   const sp = await searchParams;
   const range = RANGES.find((r) => r.key === sp.range) ?? RANGES[1];
   const today = todayIST();

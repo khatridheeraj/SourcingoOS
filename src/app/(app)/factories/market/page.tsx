@@ -12,7 +12,7 @@ const unit = (l: Listing) => (l.product === "fabric" ? "m" : "pcs");
 // are still awaited, and what was decided lately.
 export default async function MarketPage() {
   const me = await getMe();
-  if (!canEditOrders(me?.role)) redirect("/");
+  if (!canEditOrders(me?.role)) redirect("/?denied=1");
   const { listings, error } = await loadListings();
   const today = todayIST();
   const open = listings.filter((l) => !l.closed_at);
