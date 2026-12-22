@@ -19,7 +19,7 @@ type LineRow = { id: string; style: string; qty: number; orders: { id: string; o
 // each PO's plan says is due: deposits, balances on a Final QC pass, and factories to pay within days of their pass.
 export default async function GuaranteePage() {
   const me = await getMe();
-  if (!canEnterDone(me?.role)) redirect("/");
+  if (!canEnterDone(me?.role)) redirect("/?denied=1");
   const finance = can(me, "money");
   const edit = canEditOrders(me?.role);
   const today = todayIST();

@@ -13,7 +13,7 @@ import { CopyLink, PublicSwitch } from "./record-actions";
 // the website. Every number is counted from our orders; rates we can't stand behind yet stay on this page only.
 export default async function RecordPage() {
   const me = await getMe();
-  if (!canEditOrders(me?.role) || !me?.companyId) redirect("/");
+  if (!canEditOrders(me?.role) || !me?.companyId) redirect("/?denied=1");
   const record = await loadRecord(await createClient());
   if (!record) {
     return (

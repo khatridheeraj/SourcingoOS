@@ -7,7 +7,7 @@ import { SheetImport } from "./sheet-import";
 // Many buyer POs at once, from rows pasted out of Excel or Google Sheets, or a CSV file.
 export default async function OrdersSheetPage() {
   const me = await getMe();
-  if (!canEditOrders(me?.role)) redirect("/");
+  if (!canEditOrders(me?.role)) redirect("/?denied=1");
   const o = await formOptions();
   return (
     <>

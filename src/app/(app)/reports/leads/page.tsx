@@ -21,7 +21,7 @@ const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "â€
 // why the rest were lost. Every lead is an inquiry; nothing here is typed in separately.
 export default async function LeadsPage({ searchParams }: PageProps<"/reports/leads">) {
   const me = await getMe();
-  if (!canEditOrders(me?.role) || !me?.companyId) redirect("/");
+  if (!canEditOrders(me?.role) || !me?.companyId) redirect("/?denied=1");
   const sp = await searchParams;
   const range = LEAD_RANGES.find((r) => r.key === sp.range) ?? LEAD_RANGES[1];
   const today = todayIST();

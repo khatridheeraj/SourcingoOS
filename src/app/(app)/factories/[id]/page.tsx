@@ -31,7 +31,7 @@ export default async function FactoryRecordPage({ params }: PageProps<"/factorie
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const me = await getMe();
-  if (!canEnterDone(me?.role)) redirect("/");
+  if (!canEnterDone(me?.role)) redirect("/?denied=1");
   const supabase = await createClient();
   const [{ data }, { data: certRows }, { data: capRows }, { data: leadRows }, { data: kinds }, { data: defRow }, { data: rateRows }, { data: profRow }, { data: facRow }, { data: gapRows }, { data: auditRows }, { data: waiverRows }] = await Promise.all([
     supabase.rpc("factory_records", { p_factory: id }),

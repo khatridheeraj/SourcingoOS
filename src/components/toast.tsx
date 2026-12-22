@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-type Toast = { id: number; text: string; tone: "ok" | "bad" };
+type Toast = { id: number; text: string; tone: "ok" | "bad" | "warn" };
 const EVENT = "sourcingo:toast";
 
 // Shows a short confirmation at the bottom of the screen, with a little buzz on phones that support it.

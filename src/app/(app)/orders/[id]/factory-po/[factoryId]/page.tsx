@@ -49,7 +49,7 @@ export default async function FactoryPoPage({ params }: PageProps<"/orders/[id]/
   const { id, factoryId } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id) || !/^[0-9a-f-]{36}$/i.test(factoryId)) notFound();
   const me = await getMe();
-  if (!canEditOrders(me?.role) || !me?.companyId) redirect("/");
+  if (!canEditOrders(me?.role) || !me?.companyId) redirect("/?denied=1");
   const supabase = await createClient();
   const [{ data: o }, { data: f }, { data: pos }, { data: co }, { data: prices }, { data: withPo }] = await Promise.all([
     supabase.from("orders").select("id, order_no, buyer_po, ship_date, revised_ship_date, status, order_lines(id, style, description, colour, qty, fabric, sizes, factory_id, position, photo_path, product, ship_date)")

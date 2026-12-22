@@ -41,10 +41,8 @@ How to use it:
 | Morning brief "shipped in part" / "closed short" lines and Home's deleted-PO line say "pcs" even for a fabric order | The numbers come from database functions that don't return the unit; fix with the next migration a thread makes, not a check run | 2026-10-30 |
 | Local stack: Next dev logs "The destination stream closed early" after a save that redirects | Dev-server noise when a page is left mid-stream; not seen in production | 2026-10-29 |
 | Live auth log: "One-time token not found" on /verify (a sign-in link opened twice, or first by the mail app's link checker) | Someone already signed in now lands on the app instead of "expired" (2026-10-30 PR); a stray one is not a glitch | 2026-10-30 |
-| Form Save buttons on a phone are content-width, not full width (dispatch steps, order Details, most forms); DESIGN.md asks full width for primary buttons | A sweep across every form, not a check-run fix; the button is easy to hit (40px+). Leave unless Dheeraj asks | 2026-11-02 |
 | A tap on most save buttons (about 70 outside the photo flows) while the connection is down swaps the page for the error screen, which since 3 Nov says "The connection dropped" and offers Try again; anything typed in that form is lost | Each button catches its own errors; catching a dropped connection on every one is a sweep, not a check-run fix. Photo flows and factory sheets already keep the form and say it in place | 2026-11-03 |
 | Live order SO-0004 open long past its 30 Sep ship date | Dheeraj (3 Nov): it is pending, leave it open and wait | 2026-11-03 |
-| A team member opening a page their role can't use (a Payments, Team or Buyer POs link sent to Quality or a merchandiser) lands on Orders or Home with no word why | Data stays hidden, which is right; a one-line "not for your role" note on all ~20 guarded pages is a sweep, not a check-run fix | 2026-11-06 |
 | Floor update "Pieces done so far" takes more than the style's quantity (450 of 300 pcs) | Factories often make a few percent extra, so a cap would be wrong; a "more than ordered?" nudge is a design choice, not a check-run fix | 2026-11-07 |
 | Factory PO routine asking for database permission | He granted it on 2026-10-29 14:22Z. If a read or write is blocked, log it here and stay quiet | 2026-10-29 |
 
@@ -170,6 +168,7 @@ Print views not yet looked at: a printed form's Styles table is cut at the right
 ## Closed
 | Item | How | Date |
 |---|---|---|
+| Form Save buttons content-width on a phone; a page a role can't open landed elsewhere with no word why; one photo per style when marking a step done on many styles | Fixed (thread "Make the whole system flawless", 22 Dec): every form's main button full width on a phone, ?denied=1 says "That page isn't open to your role", "Use <style>'s photo for the others" in Update progress | 2026-12-22 |
 | QC report draft of one style shown on another style's report; a done date saved with the year 0226 | Fixed (full run asked by Dheeraj, this run's PR): drafts per style, `oddYear()` on every step, QC, ship and factory date | 2026-12-07 |
 | Factory PO email run off since 9 Nov | Dheeraj chose "Turn back on" (7 Dec): new scheduled task with the same steps, six in-production POs marked accepted first; still test inbox mode | 2026-12-07 |
 | Factory PO blockers without a reason or fix on the order page, Orders and the sheet; PO email stall and factory replies invisible; wrong factory details unflagged | Fixed (thread "Remove dead ends across the app", 7 Dec): blocker-fix.ts, po-mail.ts, factory-checks.ts | 2026-12-07 |

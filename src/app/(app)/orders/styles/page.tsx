@@ -39,7 +39,7 @@ const SECTIONS: { key: string; title: string; fits: (s: BoardStyle) => boolean }
 // Orders > By style: every open style on its own line, the most urgent first, whatever order or factory it is on.
 export default async function StylesBoard({ searchParams }: PageProps<"/orders/styles">) {
   const me = await getMe();
-  if (!me?.role || isPartner(me.role as Role)) redirect("/");
+  if (!me?.role || isPartner(me.role as Role)) redirect("/?denied=1");
   const sp = await searchParams;
   const show = (SHOW.some((x) => x.key === sp.show) ? sp.show : "needs") as Show;
   const { styles, error } = await loadStyleBoard();

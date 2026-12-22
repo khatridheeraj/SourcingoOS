@@ -18,7 +18,7 @@ const KINDS = [{ key: "", label: "All" }, { key: "inspection", label: "Inspectio
 // factory, open it to download or share again. The reports themselves are written from an order's QC tab.
 export default async function QcReportsPage({ searchParams }: PageProps<"/qc-reports">) {
   const me = await getMe();
-  if (!canEnterDone(me?.role) || !me?.companyId) redirect("/");
+  if (!canEnterDone(me?.role) || !me?.companyId) redirect("/?denied=1");
   const sp = await searchParams;
   const kind = KINDS.some((k) => k.key === sp.kind) ? String(sp.kind ?? "") : "";
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 60) : "";

@@ -133,6 +133,7 @@ Use these instead of drawing a new version on a screen. A new pattern that more 
 ## Phone first
 - Every screen is checked at 390px wide. Primary buttons are full width and at least 44px tall.
 - Nothing scrolls sideways except the tab bars.
+- A page someone's role can't open sends them on with `?denied=1`, and `DeniedNote` says so once. Never a silent redirect.
 
 ## Before shipping any screen change
 1. `node e2e/shot.mjs <role> <path> /tmp/x --screens 2`, again with `--desk`, and once with `--dark`. Look at every image.

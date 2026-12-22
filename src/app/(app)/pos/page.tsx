@@ -26,7 +26,7 @@ const SEV: Record<string, string> = { failed: "bad", to_check: "warn", held: "wa
 
 export default async function IncomingPosPage({ searchParams }: PageProps<"/pos">) {
   const me = await getMe();
-  if (!canEditOrders(me?.role) || !me?.companyId) redirect("/");
+  if (!canEditOrders(me?.role) || !me?.companyId) redirect("/?denied=1");
   const sp = await searchParams;
   // Mail from unknown senders is private: only the owner has that tab.
   const owner = me.role === "owner";

@@ -275,6 +275,15 @@ function UpdateView({ order, onDone, onStart }: { order: QOrder; onDone: () => v
                   onChange={(e) => { const fs = Array.from(e.target.files ?? []).slice(0, 10); if (fs.length) setShots((x) => ({ ...x, [st.id]: fs })); e.target.value = ""; }} />
               </label>
             ))}
+            {unshot.length > 0 && unshot.length < proofStyles.length && (() => {
+              // One shot of the floor often shows every style: the merchandiser may use it for the rest instead of a trip per style.
+              const from = proofStyles.find((st) => shots[st.id]?.length)!;
+              return (
+                <button type="button" className="btn sm" onClick={() => setShots((x) => ({ ...x, ...Object.fromEntries(unshot.map((st) => [st.id, x[from.id]])) }))}>
+                  Use {from.style}&apos;s {shots[from.id].length === 1 ? "photo" : "photos"} for {unshot.length === 1 ? unshot[0].style : `the other ${unshot.length}`}
+                </button>
+              );
+            })()}
           </div>
         )}
         {error && <ErrorFix error={error} orderId={order.id} className="qs-err" />}

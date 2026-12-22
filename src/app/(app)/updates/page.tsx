@@ -16,7 +16,7 @@ import { HOME_TABS } from "@/lib/page-groups";
 export default async function UpdatesPage({ searchParams }: PageProps<"/updates">) {
   const sp = await searchParams;
   const me = await getMe();
-  if (!canEditOrders(me?.role)) redirect("/today");
+  if (!canEditOrders(me?.role)) redirect("/today?denied=1");
   const companyId = me?.companyId ?? NO_COMPANY;
   const supabase = await createClient();
   const today = todayIST();

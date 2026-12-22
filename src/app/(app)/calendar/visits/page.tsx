@@ -19,7 +19,7 @@ const DAYS = 7;
 // targets and when each factory was last visited. Shared on WhatsApp so the day's route is agreed in the morning.
 export default async function VisitPlanPage() {
   const me = await getMe();
-  if (!me?.role || !["owner", "manager", "quality"].includes(me.role)) redirect("/calendar");
+  if (!me?.role || !["owner", "manager", "quality"].includes(me.role)) redirect("/calendar?denied=1");
   const companyId = me.companyId ?? NO_COMPANY;
   const supabase = await createClient();
   const today = todayIST();

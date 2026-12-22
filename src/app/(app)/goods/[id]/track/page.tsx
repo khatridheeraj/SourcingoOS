@@ -14,7 +14,7 @@ export default async function TrackPage({ params }: PageProps<"/goods/[id]/track
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const me = await getMe();
-  if (!canEditOrders(me?.role) || !me?.companyId) redirect("/");
+  if (!canEditOrders(me?.role) || !me?.companyId) redirect("/?denied=1");
   const supabase = await createClient();
   const { data: d } = await supabase.from("dispatches")
     .select("id, order_id, shipped_at, lr_no, lr_date, transporter, cartons, invoice_no, grn_at, cancelled_at, track_mode, track_carrier, track_no, track_to, track_eta, track_delivered_on")

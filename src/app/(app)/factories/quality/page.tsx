@@ -15,7 +15,7 @@ type Rating = { id: string; order_id: string; buyer_id: string; score: number; c
 // buyers said about their delivered orders. Every figure comes from QC checks and ratings already on record.
 export default async function QualityPage() {
   const me = await getMe();
-  if (!canEnterDone(me?.role)) redirect("/");
+  if (!canEnterDone(me?.role)) redirect("/?denied=1");
   const supabase = await createClient();
   const today = todayIST();
   const [{ data: statsRow, error }, { data: rateRows }, { data: byFactory }, buyers] = await Promise.all([

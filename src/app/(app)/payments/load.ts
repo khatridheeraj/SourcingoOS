@@ -14,7 +14,7 @@ export const isFinance = (me: Pick<Me, "role" | "perms"> | null | undefined) => 
 // Sends anyone who isn't the owner or Accounts back to Orders.
 export async function loadBooks() {
   const me = await getMe();
-  if (!isFinance(me)) redirect("/");
+  if (!isFinance(me)) redirect("/?denied=1");
   const companyId = me?.companyId ?? NO_COMPANY;
   const supabase = await createClient();
   const [inv, cn, chq, alloc, terms, buyers, ledgers, rcpt] = await Promise.all([

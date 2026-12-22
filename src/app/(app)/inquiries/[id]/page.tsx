@@ -21,7 +21,7 @@ export default async function InquiryPage({ params }: PageProps<"/inquiries/[id]
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const me = await getMe();
-  if (!canEditOrders(me?.role) || !me?.companyId) redirect("/");
+  if (!canEditOrders(me?.role) || !me?.companyId) redirect("/?denied=1");
   const supabase = await createClient();
   const [{ data: i }, { data: notes }, { data: costings }, buyers, team] = await Promise.all([
     supabase.from("inquiries").select(INQUIRY_COLUMNS).eq("id", id).maybeSingle<Inquiry>(),

@@ -12,7 +12,7 @@ import { AwardButton, CloseListing } from "./quote-actions";
 export default async function ListingPage({ params }: PageProps<"/factories/market/[id]">) {
   const { id } = await params;
   const me = await getMe();
-  if (!canEditOrders(me?.role)) redirect("/");
+  if (!canEditOrders(me?.role)) redirect("/?denied=1");
   const { listings } = await loadListings(id);
   const l = listings[0];
   if (!l) notFound();

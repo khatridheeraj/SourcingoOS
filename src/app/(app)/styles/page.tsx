@@ -20,7 +20,7 @@ type Row = {
 // Every style the company has made or is making, as a picture gallery to search by style, buyer, factory or fabric.
 export default async function StylesPage({ searchParams }: PageProps<"/styles">) {
   const me = await getMe();
-  if (!canEditOrders(me?.role) || !me?.companyId) redirect("/");
+  if (!canEditOrders(me?.role) || !me?.companyId) redirect("/?denied=1");
   const sp = await searchParams;
   const str = (v: unknown) => (typeof v === "string" ? v : "");
   const q = str(sp.q).trim().replace(/[,()%*\\]/g, " ").slice(0, 60);

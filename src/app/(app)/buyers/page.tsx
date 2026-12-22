@@ -11,7 +11,7 @@ import { AddBuyerButton, BuyerList } from "./buyer-list";
 
 export default async function BuyersPage() {
   const me = await getMe();
-  if (!canEditOrders(me?.role)) redirect("/");
+  if (!canEditOrders(me?.role)) redirect("/?denied=1");
   const supabase = await createClient();
   // Open orders are read page by page, so counts past 1,000 orders stay right.
   const owner = me?.role === "owner";

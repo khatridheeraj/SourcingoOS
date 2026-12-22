@@ -31,7 +31,7 @@ export default async function AuditPage({ params }: PageProps<"/factories/[id]/a
   const { id, auditId } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id) || !/^[0-9a-f-]{36}$/i.test(auditId)) notFound();
   const me = await getMe();
-  if (!canEnterDone(me?.role) || !me?.companyId) redirect("/");
+  if (!canEnterDone(me?.role) || !me?.companyId) redirect("/?denied=1");
   const supabase = await createClient();
   const [{ data: a }, { data: f }, { data: photoRows }, { data: actionRows }, { data: newer }, team, company] = await Promise.all([
     supabase.from("factory_audits").select("*").eq("id", auditId).eq("factory_id", id).maybeSingle(),

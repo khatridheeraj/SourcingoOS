@@ -16,7 +16,7 @@ export default async function OpenStylePage({ searchParams }: PageProps<"/factor
   const sp = await searchParams;
   const onlyOrder = typeof sp.order === "string" ? sp.order : "";
   const [me, supabase, buyers, factories] = await Promise.all([getMe(), createClient(), loadBuyers(), loadFactories()]);
-  if (!canEditOrders(me?.role)) redirect("/");
+  if (!canEditOrders(me?.role)) redirect("/?denied=1");
   const company = me?.companyId ?? NO_COMPANY;
   let oq = supabase.from("orders").select("id, order_no, buyer_id, buyer_po, ship_date, revised_ship_date").eq("company_id", company)
     .eq("status", "open").is("removed_at", null).order("ship_date", { nullsFirst: false }).limit(200);

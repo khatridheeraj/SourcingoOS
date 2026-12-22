@@ -16,7 +16,7 @@ export default async function FactoriesPage({ searchParams }: PageProps<"/factor
   const sp = await searchParams;
   const view = sp.view === "list" ? "list" : "work";
   const [me, supabase] = await Promise.all([getMe(), createClient()]);
-  if (!canEditOrders(me?.role)) redirect("/");
+  if (!canEditOrders(me?.role)) redirect("/?denied=1");
   const [factories, { data: lines }, { data: recs }, { data: asked }, { data: gapRows }] = await Promise.all([
     loadFactories(),
     // Read page by page: a busy company has more than 1,000 open styles. Only the list shows the counts.

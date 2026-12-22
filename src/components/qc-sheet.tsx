@@ -218,7 +218,7 @@ function QcForm({ order, req, onDone }: { order: QOrder; req: Open; onDone: () =
         {note && !err && !same && <p className="qs-note" role="status">{note}</p>}
         {same && !err && <p className="qs-note" role="status">{same}</p>}
         {err && !bad && <p className="qs-err" role="alert">{err}</p>}
-        <button type="button" className={`btn primary qs-go ${result === "fail" ? "danger" : ""}`} disabled={pending} onClick={save}>
+        <button type="button" className={`btn primary qs-go ${result === "fail" ? "danger" : result === "pass" ? "" : "vs-go"}`} disabled={pending} onClick={save}>
           {pending ? "Saving…" : result ? `Save ${qcKindLabel(kind)} ${result === "pass" ? "pass" : "fail"}${picked.length === 1 ? ` · ${picked[0].style}` : picked.length ? ` · ${picked.length} styles` : ""}` : "Save QC"}
         </button>
         <p className="qs-fine">A full report (PDF or Excel) can be added on the order&apos;s QC tab.</p>

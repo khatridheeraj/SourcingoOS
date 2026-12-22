@@ -257,6 +257,11 @@ main:focus { outline: none; }
     transition: border-color 0.12s, box-shadow 0.12s;
   }
   .inp::placeholder { color: var(--faint); }
+  /* A plain file box (GRN report, a paper) draws its button like the app's own, never the browser's grey one. */
+  input[type="file"]::file-selector-button { margin-right: 10px; height: 30px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line-strong);
+    background: var(--surface); color: var(--foreground); font: 500 13px var(--font-body), sans-serif; cursor: pointer; }
+  input[type="file"]::file-selector-button:hover { background: var(--surface-2); }
+  input[type="file"] { font-size: 13px; color: var(--muted); }
   .inp:hover:not(:disabled) { border-color: var(--faint); }
   .inp:focus { outline: none; border-color: var(--accent); box-shadow: var(--ring); }
   .inp[aria-invalid="true"]:not(:focus) { border-color: var(--bad); }
@@ -694,6 +699,7 @@ main:focus { outline: none; }
   }
   .toast-ic { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-size: 12px; font-weight: 700; background: var(--ok); animation: pop 0.4s 0.1s both cubic-bezier(0.2, 1.6, 0.3, 1); }
   .toast.bad .toast-ic { background: var(--bad); }
+  .toast.warn .toast-ic { background: var(--warn); }
   @keyframes toast-in { from { opacity: 0; transform: translateY(12px) scale(0.96); } }
   @keyframes pop { from { transform: scale(0); } }
   .done-btn { color: var(--ok); border-color: var(--ok-line); background: var(--ok-soft); box-shadow: none; }
@@ -1274,6 +1280,8 @@ main:focus { outline: none; }
     .sticky-actions > .btn.primary { flex: 1; }
     form .row > .btn.primary:only-child, form > .btn.primary, .panel > .row > .btn.primary:only-child,
     .panel > div:last-child > .btn.primary:only-child { width: 100%; }
+    /* Any form's main button takes the full width too, whatever sits beside it (a hint, Cancel): those wrap below. */
+    form .row > .btn.primary:not(.sm), form .row > button.btn.primary:not(.sm) { flex: 1 1 100%; justify-content: center; }
 
     /* The page's main action floats above the tab bar. */
     .fab {

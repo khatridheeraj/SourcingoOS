@@ -12,7 +12,7 @@ const VIA: Record<string, string> = { whatsapp: "on WhatsApp", email: "by email"
 // One row per buyer with this week's headline; the ones still to send come first.
 export default async function BuyerUpdatesPage() {
   const me = await getMe();
-  if (!canEditOrders(me?.role)) redirect("/");
+  if (!canEditOrders(me?.role)) redirect("/?denied=1");
   const { week, buyers } = await loadUpdateBuyers(me?.companyId);
   const heads = await Promise.all(buyers.map((b) => loadBuyerWeek({ buyerId: b.id, since: sinceFor(b) }).then((r) => r.week.headline).catch(() => "")));
   const rows = buyers.map((b, i) => ({ ...b, headline: heads[i] })).sort((a, z) => Number(!!a.sent) - Number(!!z.sent) || a.name.localeCompare(z.name));

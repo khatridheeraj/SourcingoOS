@@ -12,7 +12,7 @@ import { qty, todayIST, day } from "@/lib/format";
 // Orders > By factory: every open style each factory holds for us, across every buyer and PO, to chase in one go.
 export default async function FactoriesBoard({ searchParams }: PageProps<"/orders/factories">) {
   const me = await getMe();
-  if (!me?.role || isPartner(me.role as Role)) redirect("/");
+  if (!me?.role || isPartner(me.role as Role)) redirect("/?denied=1");
   const sp = await searchParams;
   const only = typeof sp.f === "string" && /^[0-9a-f-]{36}$/i.test(sp.f) ? sp.f : "";
   const { styles, factories, error } = await loadStyleBoard();
