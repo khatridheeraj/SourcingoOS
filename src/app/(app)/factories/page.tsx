@@ -41,6 +41,7 @@ export default async function FactoriesPage({ searchParams }: PageProps<"/factor
   for (const l of lines ?? []) if (l.factory_id) openStyles[l.factory_id] = (openStyles[l.factory_id] ?? 0) + 1;
   return (
     <>
+      <FactoriesTabs at={view} count={factories.length} />
       <div className="head">
         <div className="grow">
           <h1>Factories</h1>
@@ -50,7 +51,6 @@ export default async function FactoriesPage({ searchParams }: PageProps<"/factor
         </div>
       </div>
       <AskedToJoin rows={(asked ?? []) as unknown as Application[]} today={today} />
-      <FactoriesTabs at={view} count={factories.length} />
       {view === "work" ? <FactoryBoard factories={factories} /> : <FactoryList factories={factories} openStyles={openStyles} records={records} gaps={gaps} />}
     </>
   );

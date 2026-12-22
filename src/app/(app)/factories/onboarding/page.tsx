@@ -66,13 +66,13 @@ export default async function OnboardingPage() {
 
   return (
     <>
+      <FactoriesTabs at="onboarding" />
       <div className="head">
         <div className="grow">
           <h1>Factories</h1>
           <p className="hide-phone">New factories on their way to a first PO: form, audit, the owner&apos;s approval, the signed agreement and papers.</p>
         </div>
       </div>
-      <FactoriesTabs at="onboarding" />
 
       <div className="fa-board">
         {board.map((s) => {

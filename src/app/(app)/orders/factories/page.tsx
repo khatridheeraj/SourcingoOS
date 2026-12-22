@@ -39,13 +39,13 @@ export default async function FactoriesBoard({ searchParams }: PageProps<"/order
 
   return (
     <>
+      <PageTabs tabs={ORDER_TABS} label="Orders" />
       <div className="head">
         <div className="grow">
           <h1>Orders</h1>
           <p>What each factory is making for us, across every buyer and PO.</p>
         </div>
       </div>
-      <PageTabs tabs={ORDER_TABS} label="Orders" />
       {error && <div className="errbox">Couldn&apos;t load every style. Reload to try again. ({error})</div>}
       {only && <p className="mb-3 text-[13px]"><Link href="/orders/factories" className="link">All factories</Link></p>}
       {!groups.length ? <p className="card-empty">No open styles yet.</p> : groups.map((g) => {

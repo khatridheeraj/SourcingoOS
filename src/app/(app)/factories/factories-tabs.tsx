@@ -4,7 +4,7 @@ import Link from "next/link";
 // factory quotes, quality by factory, and the list.
 export function FactoriesTabs({ at, count }: { at: "work" | "onboarding" | "market" | "quality" | "list"; count?: number }) {
   return (
-    <nav className="seg" aria-label="Show">
+    <nav className="seg page-tabs" aria-label="Factories">
       <Link href="/factories" aria-current={at === "work" ? "page" : undefined}>Work</Link>
       <Link href="/factories/onboarding" aria-current={at === "onboarding" ? "page" : undefined}>Onboarding</Link>
       <Link href="/factories/market" aria-current={at === "market" ? "page" : undefined}>Quotes</Link>

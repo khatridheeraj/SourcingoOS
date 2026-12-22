@@ -121,6 +121,12 @@ Use these instead of drawing a new version on a screen. A new pattern that more 
 - Colours come from the tokens at the top of `src/app/globals.css`, so dark mode works by itself. Never write a raw colour in a component.
 - Type: Inter. Page titles 30px (25px on a phone), section titles 16px, body 14px, details 12 to 13px. Numbers use `num` (tabular).
 - One primary button per area. Everything else is a plain button or a link.
+- Every page opens the same way: the section's tabs first (`PageTabs` style, `.seg.page-tabs`), then the title (`.head h1`,
+  30px / 25px on a phone) with one line saying what the page is for, and the page's actions on the right of the title
+  (`.head-acts`, primary last). A main action never sits lower down the page or inside a list.
+- Numbers at the top of a page are one metric strip (`.kpis` / `.kpi`): a muted label with a dot that carries the tone,
+  the number, one small line under it. Only a late number is red. Don't draw tiles or counters of another shape.
+- A row of view switches (`.seg`) is as wide as its words, never stretched across the page.
 - Show a chip only when it tells someone something they need now (late, at risk, waiting on them). No "not done yet" chips.
 - Help text lives in a closed `<details>` at the end of its section, never above the work.
 

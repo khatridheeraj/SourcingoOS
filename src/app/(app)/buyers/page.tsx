@@ -7,7 +7,7 @@ import { loadBuyerFiles } from "@/lib/buyer-profile-load";
 import { loadBuyers } from "@/lib/data";
 import { fetchAll } from "@/lib/fetch-all";
 import { createClient } from "@/lib/supabase/server";
-import { BuyerList } from "./buyer-list";
+import { AddBuyerButton, BuyerList } from "./buyer-list";
 
 export default async function BuyersPage() {
   const me = await getMe();
@@ -37,7 +37,10 @@ export default async function BuyersPage() {
           <h1>Buyers</h1>
           <p>The team sees buyers by name. Factory logins never see buyers.</p>
         </div>
-        <Link className="btn" href="/buyers/updates">Weekly updates</Link>
+        <div className="head-acts">
+          <Link className="btn" href="/buyers/updates">Weekly updates</Link>
+          {owner && <AddBuyerButton />}
+        </div>
       </div>
       <BuyerList buyers={buyers} owner={owner} scores={seeBuyers ? scores : null} openOrders={openOrders} senders={(senders ?? {}) as Record<string, string[]>} />
     </>
