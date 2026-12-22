@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import type { Buyer } from "@/lib/data";
 import { saveBuyer, type BuyerInput } from "./actions";
 import { BuyerLink } from "./buyer-link";
@@ -20,6 +20,12 @@ export function BuyerList({ buyers, owner, openOrders, senders, scores }: {
   const [editing, setEditing] = useState<BuyerInput | null>(null);
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
+  // "Add buyer" sits in the page header, like every page's main action; it opens the form here.
+  useEffect(() => {
+    const open = () => { setEditing(blank); setError(""); };
+    window.addEventListener("sourcingo:add-buyer", open);
+    return () => window.removeEventListener("sourcingo:add-buyer", open);
+  }, []);
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -44,9 +50,6 @@ export function BuyerList({ buyers, owner, openOrders, senders, scores }: {
 
   return (
     <div className="stack">
-      {owner && !editing && (
-        <div><button className="btn primary" onClick={() => { setEditing(blank); setError(""); }}>Add buyer</button></div>
-      )}
       {editing && (
         <form onSubmit={submit} className="panel stack">
           <h2 className="font-bold">{editing.id ? `Edit ${editing.realName || editing.code}` : "Add buyer"}</h2>
@@ -111,4 +114,8 @@ export function BuyerList({ buyers, owner, openOrders, senders, scores }: {
       )}
     </div>
   );
+}
+
+export function AddBuyerButton() {
+  return <button type="button" className="btn primary" onClick={() => window.dispatchEvent(new Event("sourcingo:add-buyer"))}>Add buyer</button>;
 }

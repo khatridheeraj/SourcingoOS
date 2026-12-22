@@ -45,13 +45,13 @@ export default async function QualityPage() {
 
   return (
     <>
+      <FactoriesTabs at="quality" />
       <div className="head">
         <div className="grow">
           <h1>Factories</h1>
           <p className="hide-phone">Quality as a number: what our checks find, factory by factory, and how buyers rated what they received.</p>
         </div>
       </div>
-      <FactoriesTabs at="quality" />
       {error && <div className="errbox">{error.message}</div>}
 
       <section className="kpis cash-kpis" aria-label="Quality in the last 12 months">

@@ -19,13 +19,13 @@ export default async function TeamPage() {
   const buyerOf = new Map(buyers.map((b) => [b.id, buyerName(b)]));
   return (
     <>
+      <TeamTabs at="people" />
       <div className="head">
         <div className="grow">
           <h1>Team</h1>
           <p>Add people by their email. They sign in at this site with that email and get a link, no password needed.</p>
         </div>
       </div>
-      <TeamTabs at="people" />
       <AddPerson factories={factories.filter((f) => f.active).map((f) => ({ id: f.id, name: f.name }))}
         buyers={buyers.filter((b) => b.active).map((b) => ({ id: b.id, name: buyerName(b) }))} />
       <div className="table-wrap">

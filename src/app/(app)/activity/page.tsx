@@ -45,10 +45,10 @@ export default async function ActivityPage({ searchParams }: PageProps<"/activit
         </div>
         <a className="btn" href={`/activity/export${qs ? `?${qs}` : ""}`}>Download Excel</a>
       </div>
-      <div className="tiles">
-        <div className="tile"><span>Changes today</span><b>{t.count ?? 0}</b></div>
-        <div className="tile"><span>Last 7 days</span><b>{wk.count ?? 0}</b></div>
-        <div className="tile"><span>Recorded in all</span><b>{all.count ?? 0}</b></div>
+      <div className="kpis cash-kpis">
+        <div className="kpi"><span className="kpi-label"><i aria-hidden />Changes today</span><b>{t.count ?? 0}</b></div>
+        <div className="kpi"><span className="kpi-label"><i aria-hidden />Last 7 days</span><b>{wk.count ?? 0}</b></div>
+        <div className="kpi"><span className="kpi-label"><i aria-hidden />Recorded in all</span><b>{all.count ?? 0}</b></div>
       </div>
       <form className="panel fgrid" method="get">
         <label className="field"><span>Who</span>

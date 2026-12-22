@@ -50,13 +50,13 @@ export default async function StylesBoard({ searchParams }: PageProps<"/orders/s
 
   return (
     <>
+      <PageTabs tabs={ORDER_TABS} label="Orders" />
       <div className="head">
         <div className="grow">
           <h1>Orders</h1>
           <p>{styles.length} open {styles.length === 1 ? "style" : "styles"} in {orders} {orders === 1 ? "order" : "orders"}, each with its own next step.</p>
         </div>
       </div>
-      <PageTabs tabs={ORDER_TABS} label="Orders" />
       {error && <div className="errbox">Couldn&apos;t load every style. Reload to try again. ({error})</div>}
       {styles.length > 0 && <StyleCounts c={{ ...styleCounts(styles), total: styles.length }} />}
       <nav className="seg mb-4" aria-label="Show">

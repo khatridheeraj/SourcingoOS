@@ -136,7 +136,7 @@ export default async function InquiriesPage({ searchParams }: PageProps<"/inquir
           <h1>Inquiries</h1>
           {summary.length > 0 && <div className="inq-sum dots"><span>{summary.map((s, n) => <span key={n}>{s}</span>)}</span></div>}
         </div>
-        <Link href="/inquiries/new" className="btn ghost sm hide-phone">Full form</Link>
+        <Link href="/inquiries/new" className="btn hide-phone">Full form</Link>
       </div>
 
       <QuickAdd buyers={buyers.filter((b) => b.active).map((b) => ({ id: b.id, label: buyerName(b), names: [b.realName ?? "", b.code] }))}

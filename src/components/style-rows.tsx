@@ -56,14 +56,14 @@ export function StyleCounts({ c }: { c: { late: number; noFactory: number; atten
     { n: c.passed, label: "Passed QC", tone: "ok" },
   ];
   return (
-    <dl className="scounts" aria-label={`${c.total} styles`}>
+    <section className="kpis mb-4" aria-label={`${c.total} styles`}>
       {cells.map((x) => (
-        <div key={x.label} className={x.n ? `tone-${x.tone}` : ""}>
-          <dt>{x.label}</dt>
-          <dd className="num">{x.n}</dd>
+        <div key={x.label} className={`kpi ${x.n ? x.tone : ""}`}>
+          <span className="kpi-label"><i aria-hidden />{x.label}</span>
+          <b>{x.n}</b>
         </div>
       ))}
-    </dl>
+    </section>
   );
 }
 

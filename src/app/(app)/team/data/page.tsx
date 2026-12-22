@@ -19,13 +19,13 @@ export default async function DataPage() {
   const fresh = !!lastGood && nowMs() - Date.parse(lastGood.started_at) < 30 * 3600e3;
   return (
     <>
+      {owner && <TeamTabs at="data" />}
       <div className="head">
         <div className="grow">
           <h1>{owner ? "Team" : "Download data"}</h1>
           <p>Your data is always yours. Every download is a real Excel file with what you are allowed to see today.</p>
         </div>
       </div>
-      {owner && <TeamTabs at="data" />}
       <section className="card">
         <div className="data-head">
           <div className="grow">

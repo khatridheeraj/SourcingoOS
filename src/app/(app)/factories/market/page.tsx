@@ -53,6 +53,7 @@ export default async function MarketPage() {
 
   return (
     <>
+      <FactoriesTabs at="market" />
       <div className="head">
         <div className="grow">
           <h1>Factories</h1>
@@ -60,7 +61,6 @@ export default async function MarketPage() {
         </div>
         <Link href="/factories/market/new" className="btn primary">Open a style</Link>
       </div>
-      <FactoriesTabs at="market" />
       {error && <div className="errbox">{error}</div>}
       {open.length === 0 && decided.length === 0 && (
         <div className="empty"><b>No styles open to factories</b>Open a style of a buyer PO and every factory sees it in its panel to quote on.</div>

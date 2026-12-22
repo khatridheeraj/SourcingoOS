@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Icon } from "@/components/nav";
 import { redirect } from "next/navigation";
 import { canEditOrders, getMe } from "@/lib/auth";
 import { buyerName, loadBuyers, loadFactories } from "@/lib/data";
@@ -124,13 +125,13 @@ export default async function StylesPage({ searchParams }: PageProps<"/styles">)
                 <Link href={`/orders/${o.id}#style-${r.id}`} className="cat-card">
                   <div className="cat-img">
                     {/* eslint-disable-next-line @next/next/no-img-element -- short-lived signed links, not for the image optimiser */}
-                    {url ? <img src={url} alt={`${r.style} ${r.colour ?? ""}`} loading="lazy" /> : <span>{r.style}</span>}
+                    {url ? <img src={url} alt={`${r.style} ${r.colour ?? ""}`} loading="lazy" /> : <span className="cat-none"><Icon name="styles" size={28} />No photo yet</span>}
                     {/* No chip for a style with no step done and nothing late: a "not done yet" chip tells nobody anything. */}
                     {pr ? (pr.behind || pr.done > 0) && <em className={`chip ${pr.behind ? "warn" : "info"}`}>{pr.text}</em> : st ? <em className={st.cls}>{st.label}</em> : null}
                   </div>
                   <div className="cat-body">
                     <b className="code">{r.style}</b>
-                    <span className="cat-desc">{[r.description, r.colour].filter(Boolean).join(" · ") || "—"}</span>
+                    <span className="cat-desc">{[r.description, r.colour].filter(Boolean).join(" · ") || "\u00a0"}</span>
                     <span className="cat-meta">{buyerOf.get(o.buyer_id)} · {r.factory_id ? factoryOf.get(r.factory_id) : "No factory"}</span>
                     <span className="cat-meta">{o.order_no} · {qtyU(r.qty, r.product)}{(o.revised_ship_date || o.ship_date) ? ` · ships ${day(o.revised_ship_date || o.ship_date)}` : ""}</span>
                     {(r.fabric || sizes.length > 0 || hasPack.has(r.id)) && (

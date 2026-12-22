@@ -294,11 +294,11 @@ export default async function TallyPage({ searchParams }: PageProps<"/tally">) {
       <div className={st.tone === "ok" ? "okbox" : st.tone === "warn" ? "warnbox" : "panel text-[13.5px]"}>{st.text}</div>
       {error && <div className="errbox">Couldn&apos;t load everything: {error.message}</div>}
       {read && (
-        <div className="tiles">
-          <Link className="tile" href="/tally"><span>To check</span><b>{toCheck}</b><small className="muted text-xs">{day(s?.snapshot_counts?.from)} to {day(s?.snapshot_counts?.to)}</small></Link>
-          <Link className="tile" href="/tally"><span>Only in Tally</span><b>{c.onlyInTally.length}</b><small className="muted text-xs">invoices and credit notes</small></Link>
-          <Link className="tile" href="/tally?tab=balances"><span>Buyers owe (Tally)</span><b>{money(Math.round(c.balances.reduce((a, r) => a + (r.tally ?? 0), 0)))}</b><small className="muted text-xs">linked buyers</small></Link>
-          <Link className="tile" href="/tally?tab=balances"><span>We owe factories (Tally)</span><b>{money(Math.round(c.factories.reduce((a, r) => a + (r.weOwe ?? 0), 0)))}</b><small className="muted text-xs">linked factories</small></Link>
+        <div className="kpis">
+          <Link className="kpi" href="/tally"><span className="kpi-label"><i aria-hidden />To check</span><b>{toCheck}</b><small>{day(s?.snapshot_counts?.from)} to {day(s?.snapshot_counts?.to)}</small></Link>
+          <Link className="kpi" href="/tally"><span className="kpi-label"><i aria-hidden />Only in Tally</span><b>{c.onlyInTally.length}</b><small>invoices and credit notes</small></Link>
+          <Link className="kpi" href="/tally?tab=balances"><span className="kpi-label"><i aria-hidden />Buyers owe (Tally)</span><b>{money(Math.round(c.balances.reduce((a, r) => a + (r.tally ?? 0), 0)))}</b><small>linked buyers</small></Link>
+          <Link className="kpi" href="/tally?tab=balances"><span className="kpi-label"><i aria-hidden />We owe factories (Tally)</span><b>{money(Math.round(c.factories.reduce((a, r) => a + (r.weOwe ?? 0), 0)))}</b><small>linked factories</small></Link>
         </div>
       )}
       <nav className="filters" aria-label="Tally">

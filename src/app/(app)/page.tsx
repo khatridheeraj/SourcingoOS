@@ -225,6 +225,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/">) {
 
   return (
     <>
+      {me?.role && !isPartner(me.role as Role) && <PageTabs tabs={ORDER_TABS} label="Orders" />}
       <div className="head">
         <div className="grow">
           <h1>Orders</h1>
@@ -234,7 +235,6 @@ export default async function OrdersPage({ searchParams }: PageProps<"/">) {
         {prices && <Link href="/orders/new" className="btn primary hide-phone">New order</Link>}
       </div>
 
-      {me?.role && !isPartner(me.role as Role) && <PageTabs tabs={ORDER_TABS} label="Orders" />}
       {status === "open" && openCount > 0 && (
         <div className="kpis hide-phone" style={{ gridTemplateColumns: `repeat(${openMargin && openMargin.sale > 0 ? 5 : 4}, minmax(0, 1fr))` }}>
           <div className="kpi"><span className="kpi-label"><i aria-hidden />Open orders</span><b>{openCount}</b><small>{qty(open.reduce((s, r) => s + r.styles.length, 0))} styles</small></div>
