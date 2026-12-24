@@ -6,6 +6,8 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { closeOldOrder, loadQuick, lockPlan, logChase, markStepsDone, moveLateTargets, startProduction } from "@/app/(app)/orders/quick-actions";
 import { daysBetween, defaultBuffer, TNA_STEPS } from "@/lib/format";
 import { ErrorFix } from "@/components/fix-link";
+import { KycWaiver } from "@/components/kyc-waiver";
+import { isKycBlock } from "@/lib/factory-kyc";
 import { addDays, andList, byNextStep, catchUpRows, dm, EMAIL_OK, emptySteps, live, pastTarget, sharedSteps, startBuffer, startTargets, when, type QOrder, type QStyle } from "@/lib/quick";
 import { toast } from "@/components/toast";
 import { uploadPhotos } from "@/lib/photos";
@@ -317,6 +319,8 @@ function StartView({ order, factoryId, onDone, onChanged }: { order: QOrder; fac
   const [email, setEmail] = useState("");
   // Photos added in this sheet, so the style counts as having one without reloading.
   const [added, setAdded] = useState<string[]>([]);
+  // The owner's plan is saved but the factory's details aren't complete: the go-ahead with them pending, right here.
+  const [kycAsk, setKycAsk] = useState("");
 
   if (!g) return <p className="qs-note mt-3">Production has started for every factory on this order. Use Update to mark steps done.</p>;
   const due = newShip || order.due;
@@ -338,6 +342,8 @@ function StartView({ order, factoryId, onDone, onChanged }: { order: QOrder; fac
   const roomy = Math.floor(daysBetween(today, order.due || today) / 2);
   // Something else stops the approval (the dates are handled above), so the approve button isn't offered.
   const otherBlock = waitingLock && !after?.rows.length && g.blocker ? g.blocker : "";
+  // Only the factory's details stand in the way of the owner's approval: approving with them pending is the go-ahead.
+  const kycBlock = order.isOwner && g.factoryId ? kycAsk || (otherBlock && isKycBlock(otherBlock) ? otherBlock : "") : "";
   const dateOf = (s: QStyle, k: string) => plan[s.id]?.[k] ?? s.steps.find((x) => x.key === k)?.planned_on ?? "";
   // The merchandiser's own saved target where the plan replaces it: only one after the finish date, when she chose to move it.
   const savedOf = (s: QStyle, k: string) => (plan[s.id]?.[k] && s.steps.find((x) => x.key === k)?.planned_on) || "";
@@ -361,6 +367,7 @@ function StartView({ order, factoryId, onDone, onChanged }: { order: QOrder; fac
         ...(needEmail && email.trim() ? { factoryEmail: email } : {}),
       });
       if (res.error) { setError(res.error); return; }
+      if (res.kyc) { setKycAsk(res.done ?? ""); router.refresh(); return; }
       toast(res.done ?? "Done");
       router.refresh();
       if (open.length > 1) { onChanged(); setFid(open.find((x) => x !== g)?.factoryId ?? ""); } else onDone();
@@ -414,7 +421,7 @@ function StartView({ order, factoryId, onDone, onChanged }: { order: QOrder; fac
           {after.movable ? `The factory's own dates are on time, so ${after.rows.length === 1 ? "it" : "they"} can simply move back to ${dm(target)}.`
             : "The factory's own dates are later too: ask it for earlier dates, or move the ship date on the order page."}
         </div>
-      ) : otherBlock ? (
+      ) : kycBlock && waitingLock ? null : otherBlock ? (
         <div className="qs-banner warn"><b>It can&apos;t be approved yet.</b> <ErrorFix error={otherBlock} orderId={order.id} factoryId={g.factoryId ?? undefined} className="inline" /></div>
       ) : waitingLock ? (
         <div className={`qs-banner ${order.isOwner ? "warn" : "info"}`}>
@@ -570,7 +577,14 @@ function StartView({ order, factoryId, onDone, onChanged }: { order: QOrder; fac
 
       <footer className="qs-foot">
         {error && <ErrorFix error={error} orderId={order.id} factoryId={g.factoryId ?? (pickFactory || undefined)} className="qs-err" />}
-        {waitingLock && after?.movable ? (
+        {kycBlock ? (
+          // Where the approve button was: the plan is fine, only the factory's papers are missing (0153).
+          <div className="qs-banner warn stack gap-2">
+            <div><b>Approve with papers pending?</b> {kycBlock.replace(/ Fill them on the factory's page.*$/, "")} Approving is your go-ahead for {g.factoryName}; the team keeps collecting them.</div>
+            <KycWaiver factoryId={g.factoryId!} factory={g.factoryName} state={{ kind: "none" }} owner approve={{ orderId: order.id }} onDone={onDone} />
+            <a href={`/factories/${g.factoryId}#details`} className="link text-[13px]">Or add the details first</a>
+          </div>
+        ) : waitingLock && after?.movable ? (
           <button type="button" className="btn primary qs-go" disabled={pending} onClick={moveBack}>
             {pending ? "Saving…" : order.isOwner ? `Move to ${dm(target)} and approve` : `Move to ${dm(target)}`}
           </button>

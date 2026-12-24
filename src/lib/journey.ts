@@ -66,7 +66,9 @@ export type JourneyInput = {
   today: string;
 };
 
-export type Journey = { stage: StageKey; next: Next; done: number; total: number; overdue: number; nextStep: { label: string; planned: string | null } | null };
+// also: the order's own step to get a factory PO out (Start production, approve it), when a late style took the lead
+// from it in orderFromStyles(). It is still the team's to do, so the order page offers it beside the next step.
+export type Journey = { stage: StageKey; next: Next; done: number; total: number; overdue: number; nextStep: { label: string; planned: string | null } | null; also?: Next };
 
 const STEP_LABEL: Record<string, string> = {
   greige: "Greige", fit_sample: "Fit sample", fabric: "Fabric", printing: "Printing / dyeing", strike_off: "Strike off", pp_sample: "PP sample",
@@ -152,6 +154,15 @@ function route(j: JourneyInput): Journey {
     }
     // Sent for approval, but something stops the approval (the factory's details or audit, a photo, the plan): the
     // reason and its fix, for the owner and the team alike, never a bare "waiting" (7 Dec 2026, SO-0025).
+    // Only the factory's details or papers are missing: the owner's approval with them pending is the go-ahead for
+    // that factory (Dheeraj, 24 Dec 2026), so it is offered right here, not sent off to fill them first.
+    if (owner && awaiting.blocker && /factory's details are not complete/i.test(awaiting.blocker)) {
+      return { ...base, stage: "approve", next: {
+        title: "Approve the factory PO, papers pending?",
+        detail: `${awaiting.blocker.replace(/ Fill them on the factory's page.*$/, "")} Approve to go ahead with them pending; the team keeps collecting them.`,
+        action: { kind: "start", factoryId: awaiting.factoryId ?? "" }, label: "Check and approve", tone: "warn",
+      } };
+    }
     if (awaiting.blocker && team) {
       const fix = awaiting.fix;
       return { ...base, stage: "approve", next: {
@@ -262,7 +273,8 @@ function route(j: JourneyInput): Journey {
 // The part of a blocker that is about the factory itself (its details and papers, its audit), which the orders team
 // should hear about before it plans the PO; photo, email and plan blockers are dealt with in the sheet itself.
 export function factoryHold(blocker: string): string | null {
-  return /factory's details are not complete|factory's audit|approved with conditions/i.test(blocker) ? blocker : null;
+  // The factory's missing details no longer hold the PO back from approval: the owner decides on them (0153).
+  return /factory's audit|approved with conditions/i.test(blocker) ? blocker : null;
 }
 
 export const stageIndex = (k: StageKey) => (k === "done" ? STAGES.length : STAGES.findIndex((s) => s.key === k));

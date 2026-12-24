@@ -119,7 +119,8 @@ export function byUrgency(a: Journey, b: Journey) {
 
 // The order's one next step, now that each style has its own. The order-level step stands when it is red (the PO's
 // ship date has passed) or when no style is behind. Otherwise a style that is behind comes first, so a late style at
-// one factory is never hidden behind another style still waiting for its factory.
+// one factory is never hidden behind another style still waiting for its factory. The order's own step to get a factory
+// PO out then stays on as `also`, so Start production or the approval is never out of reach.
 export function orderFromStyles(order: Journey, styles: StyleState[]): Journey {
   if (order.stage === "done" || order.next.tone === "bad" || styles.length < 2) return order;
   const behind = styles.filter((s) => s.j.next.tone === "bad").sort((a, b) => byUrgency(a.j, b.j));
@@ -129,7 +130,10 @@ export function orderFromStyles(order: Journey, styles: StyleState[]): Journey {
   const next = behind.length === 1
     ? { ...w.j.next, title: `${w.style}: ${lower(w.j.next.title)}` }
     : { ...w.j.next, title: `${behind.length} styles are behind`, detail: `${list(names)}. ${w.j.next.detail}` };
-  return { ...order, stage: w.j.stage, next };
+  // Getting a factory PO out (pick the factory, start production, approve it) is never hidden by a late style
+  // elsewhere: nothing at that factory can start until it is done (24 Dec 2026, SO-0018 at Damru).
+  const also = ["factory", "plan", "approve"].includes(order.stage) && order.next.action.kind !== "none" ? order.next : order.also;
+  return { ...order, stage: w.j.stage, next, ...(also ? { also } : {}) };
 }
 
 // How many styles are where, for the order's top line: late, waiting on a factory, on track, passed final QC.

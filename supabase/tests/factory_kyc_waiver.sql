@@ -41,8 +41,10 @@ reset role;
 update public.order_lines set photo_path = :'co' || '/' || :'ord' || '/styles/x.jpg' where order_id = :'ord';
 set role authenticated;
 
--- Nothing filled: the PO is held on the factory's details.
-select pg_temp.expect(public.po_send_blocker(:'ord', '20000000-0000-0000-0000-000000000001') like 'The factory''s details are not complete yet. Missing: Legal name%', 'an incomplete factory was not held');
+-- Nothing filled: approving is held on the factory's details, but sending for approval is not (0153).
+select pg_temp.expect(public.factory_kyc_blocker('20000000-0000-0000-0000-000000000001') like 'The factory''s details are not complete yet. Missing: Legal name%', 'an incomplete factory was not held');
+select pg_temp.expect(public.po_send_blocker(:'ord', '20000000-0000-0000-0000-000000000001') is null, 'missing details still stopped the PO going for approval');
+select pg_temp.expect(public.po_approve_blocker(:'ord', '20000000-0000-0000-0000-000000000001') is not null, 'nothing stops approving an unplanned PO');
 
 -- Only the owner accepts, with a reason, for 15 days or until the papers are in.
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
@@ -55,7 +57,7 @@ select pg_temp.expect_error($$select public.accept_factory_pending('20000000-000
 select pg_temp.expect_error($$select public.accept_factory_pending('20000000-0000-0000-0000-000000000001', 'Buyer ships Friday', 30)$$, '%extension is 15 days%');
 
 select pg_temp.expect(public.accept_factory_pending('20000000-0000-0000-0000-000000000001', 'Buyer ships Friday', 15) = public.india_today() + 14, 'the 15th day is not the last');
-select pg_temp.expect(public.po_send_blocker(:'ord', '20000000-0000-0000-0000-000000000001') is null, 'an accepted factory was still held');
+select pg_temp.expect(public.factory_kyc_blocker('20000000-0000-0000-0000-000000000001') is null, 'an accepted factory was still held');
 -- What is missing is still listed, and recorded on the acceptance.
 select pg_temp.expect((select 'Signed vendor agreement' = any (missing) and cardinality(missing) = 14 from public.factory_gaps('20000000-0000-0000-0000-000000000001')), 'the missing items stopped showing');
 select pg_temp.expect((select 'Legal name' = any (missing) and granted_by = '00000000-0000-0000-0000-00000000000a' from public.factory_kyc_waivers where ended_at is null), 'the acceptance did not keep what was missing');
@@ -76,17 +78,26 @@ select pg_temp.expect((select count(*) = 2 and count(*) filter (where ended_how 
 reset role;
 update public.factory_kyc_waivers set until_on = public.india_today() - 1 where factory_id = '20000000-0000-0000-0000-000000000001' and ended_at is null;
 set role authenticated;
-select pg_temp.expect(public.po_send_blocker(:'ord', '20000000-0000-0000-0000-000000000001') like 'The factory''s details are not complete yet.%', 'an ended extension still let the PO through');
+select pg_temp.expect(public.factory_kyc_blocker('20000000-0000-0000-0000-000000000001') like 'The factory''s details are not complete yet.%', 'an ended extension still let the PO through');
 select pg_temp.expect(public.factory_kyc_blocker('20000000-0000-0000-0000-000000000001') is not null, 'approving is no longer held after the extension ended');
 
 -- Taken back at once.
 select public.accept_factory_pending('20000000-0000-0000-0000-000000000001', 'One more week please', 15);
-select pg_temp.expect(public.po_send_blocker(:'ord', '20000000-0000-0000-0000-000000000001') is null, 'a fresh extension after the last ended did not hold');
+select pg_temp.expect(public.factory_kyc_blocker('20000000-0000-0000-0000-000000000001') is null, 'a fresh extension after the last ended did not hold');
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
 select pg_temp.expect_error($$select public.end_factory_pending('20000000-0000-0000-0000-000000000001')$$, '%Only the owner%');
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 select public.end_factory_pending('20000000-0000-0000-0000-000000000001');
-select pg_temp.expect(public.po_send_blocker(:'ord', '20000000-0000-0000-0000-000000000001') like 'The factory''s details are not complete yet.%', 'taking it back did not hold the PO again');
+select pg_temp.expect(public.factory_kyc_blocker('20000000-0000-0000-0000-000000000001') like 'The factory''s details are not complete yet.%', 'taking it back did not hold the PO again');
+
+-- Approving with papers pending (0153): only the owner, and the acceptance and the approval go together or not at all.
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
+select pg_temp.expect_error($$select public.release_factory_po_pending('$$ || :'ord' || $$', '20000000-0000-0000-0000-000000000001', 'Buyer ships Friday', 15)$$, '%Only the owner%');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
+-- The plan isn't set, so the approval fails, and no acceptance is left behind.
+select pg_temp.expect_error($$select public.release_factory_po_pending('$$ || :'ord' || $$', '20000000-0000-0000-0000-000000000001', 'Buyer ships Friday', 15)$$, '%');
+select pg_temp.expect(public.factory_kyc_blocker('20000000-0000-0000-0000-000000000001') is not null, 'a failed approval left the factory accepted');
+select pg_temp.expect((select public.release_blocker(:'ord', '20000000-0000-0000-0000-000000000001')) is not null, 'the plan check went missing');
 
 -- A ready factory needs nothing.
 \ir _factory_ready.sql

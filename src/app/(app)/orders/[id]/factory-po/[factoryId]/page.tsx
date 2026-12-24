@@ -79,7 +79,7 @@ export default async function FactoryPoPage({ params }: PageProps<"/orders/[id]/
     supabase.rpc("release_blocker", { p_order: id, p_factory: factoryId }),
     supabase.rpc("po_send_blocker", { p_order: id, p_factory: factoryId }),
     loadTeam(),
-    // The factory's own details and papers (0135): a PO can't go for approval until nothing is missing.
+    // The factory's own details and papers (0135): the owner approves the PO with them pending, or once they are in (0153).
     supabase.rpc("factory_gaps", { p_factory: factoryId }),
     // The owner's acceptance with papers pending (0151): while it holds, the PO goes ahead with them missing.
     supabase.from("factory_kyc_waivers").select("id, factory_id, reason, until_on, missing, granted_by, granted_at, ended_at, ended_how")
@@ -152,13 +152,16 @@ export default async function FactoryPoPage({ params }: PageProps<"/orders/[id]/
           {waiver.kind === "active" ? (
             <div><b>The owner accepted {f.name} with papers pending, {waiverWhen(waiver)}.</b> Missing: {kycMissing.join(", ")}. The PO can go ahead; collect these meanwhile.</div>
           ) : (
-            <div><b>{f.name} isn&apos;t ready for POs yet.</b> Missing: {kycMissing.join(", ")}. The PO can be sent for approval once these are in{isOwner ? ", or once you accept the factory with them pending" : ""}.</div>
+            <div><b>{f.name}&apos;s details aren&apos;t complete.</b> Missing: {kycMissing.join(", ")}. {isOwner
+              ? "You can approve this PO with them pending: that is your go-ahead for this factory, and the team keeps collecting them."
+              : `The PO can still go for approval: ${owner ? personName(owner).split(" ")[0] : "the owner"} decides whether to go ahead with them pending.`}</div>
           )}
           <div className="row">
             <Link className="btn sm primary" href={`/factories/${factoryId}#details`}>Fill them in</Link>
             <FactoryLink factoryId={factoryId} name={f.name} phone={f.phone} email={f.email} missing={kycMissing} seePage={false} />
           </div>
-          {isOwner && waiver.kind !== "active" && <KycWaiver factoryId={factoryId} factory={f.name} state={waiver} owner />}
+          {isOwner && waiver.kind !== "active" && <KycWaiver factoryId={factoryId} factory={f.name} state={waiver} owner
+            approve={po?.released_at ? undefined : { orderId: o.id, testTo: co?.po_mail_test_to ?? null }} />}
         </div>
       )}
       {!accepted && checks.length > 0 && (
@@ -176,7 +179,9 @@ export default async function FactoryPoPage({ params }: PageProps<"/orders/[id]/
         waText={token && f.phone ? waLink(f.phone, `${o.order_no} · Purchase order from ${co?.legal_name || co?.name || "us"}${poNo ? ` (${poNo})` : ""}. Please open it and tap Accept: ${SITE_URL}/po/${token}`) : null}
         approval={{ isOwner, ownerName: owner ? personName(owner).split(" ")[0] : "the owner", requestedAt: po?.lock_requested_at ?? null,
           requestedBy: requester ? personName(requester) : null, note: po?.lock_note ?? null, noteAt: po?.lock_note_at ?? null,
-          releaseBlocker: (relBlock as string | null) ?? null, sendBlocker: (sendBlock as string | null) ?? null }} />
+          releaseBlocker: (relBlock as string | null) ?? null,
+          // The owner's plain Approve waits for the details, or for the approval with them pending in the box above (0153).
+          sendBlocker: (sendBlock as string | null) ?? (isOwner && kycMissing.length && waiver.kind !== "active" ? "Its details aren't complete: approve with them pending above, or add them first." : null) }} />
       <PoDetailsForm missing={missing} isOwner={isOwner} initial={{
         orderId: o.id, factoryId, hasPo: !!po, poNo: po?.po_no ?? "", deliveryNote: po?.delivery_note ?? "",
         factory: { address: f.address ?? "", gstin: vendorGstin, phone: f.phone ?? "", email: f.email ?? "" },

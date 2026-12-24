@@ -127,11 +127,8 @@ export default async function OrdersPage({ searchParams }: PageProps<"/">) {
   type FPo = { order_id: string; factory_id: string; released_at: string | null; lock_requested_at: string | null };
   const asked = prices ? (fpos as FPo[]).filter((p) => p.lock_requested_at && !p.released_at && openIds.includes(p.order_id)) : [];
   const askedWhy = new Map(await Promise.all(asked.map(async (p) => {
-    const [{ data: r }, { data: s }] = await Promise.all([
-      supabase.rpc("release_blocker", { p_order: p.order_id, p_factory: p.factory_id }),
-      supabase.rpc("po_send_blocker", { p_order: p.order_id, p_factory: p.factory_id }),
-    ]);
-    const why = ((r as string | null) || (s as string | null)) ?? null;
+    const { data: r } = await supabase.rpc("po_approve_blocker", { p_order: p.order_id, p_factory: p.factory_id });
+    const why = (r as string | null) ?? null;
     return [`${p.order_id}:${p.factory_id}`, why] as const;
   })));
   const blockFor = (orderId: string, fid: string | null) => {
