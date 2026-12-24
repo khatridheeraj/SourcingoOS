@@ -42,17 +42,27 @@ test("a PO sent for approval that can't be approved says why and links the fix, 
   assert.equal(team.next.title, "The owner can't approve this PO yet");
   assert.equal(team.next.detail, why);
   assert.deepEqual(team.next.action, { kind: "link", href: "/factories/f1#details" });
+  // The owner can approve with the papers pending (24 Dec 2026): offered straight away, with what is missing.
   const owner = j({ groups: g, role: "owner" });
-  assert.equal(owner.next.title, "Can't approve the factory PO yet");
-  assert.equal(owner.next.label, "Add the factory's details");
+  assert.equal(owner.next.title, "Approve the factory PO, papers pending?");
+  assert.match(owner.next.detail, /^The factory's details are not complete yet\. Missing: Address, Contact person\. Approve to go ahead/);
+  assert.deepEqual(owner.next.action, { kind: "start", factoryId: "f1" });
+  // Any other blocker still sends the owner to its fix.
+  const audit = "The factory's audit was not approved. Audit it again before any PO.";
+  const o2 = j({ groups: [{ ...g[0], blocker: audit, fix: { href: "/factories/f1#audit", label: "Open the audit" } }], role: "owner" });
+  assert.equal(o2.next.title, "Can't approve the factory PO yet");
+  assert.equal(o2.next.label, "Open the audit");
   // Quality still just waits.
   assert.equal(j({ groups: g, role: "quality", hasBuyerPo: null }).next.action.kind, "none");
 });
 test("a factory that isn't ready for POs is named before the plan, not at the end of the sheet", () => {
-  const why = "The factory's details are not complete yet. Missing: Bank account and IFSC. Fill them on the factory's page, or send the factory its link to fill them.";
+  const why = "The factory's audit was not approved. Audit it again before any PO.";
   const r = j({ groups: [{ factoryId: "f1", released: false, lockRequested: false, blocker: why }] });
   assert.equal(r.next.action.kind, "start");
-  assert.match(r.next.detail, /can't go for approval yet\. The factory's details are not complete yet\. Missing: Bank account and IFSC/);
+  assert.match(r.next.detail, /can't go for approval yet\. The factory's audit was not approved/);
+  // Missing details don't hold it back any more: the PO goes to the owner, who decides (24 Dec 2026).
+  const kyc = j({ groups: [{ factoryId: "f1", released: false, lockRequested: false, blocker: "The factory's details are not complete yet. Missing: PAN card." }] });
+  assert.doesNotMatch(kyc.next.detail, /can't go for approval/);
   // A photo or email blocker is dealt with in the sheet itself.
   const photo = j({ groups: [{ factoryId: "f1", released: false, lockRequested: false, blocker: "Add the style photo first: A. The factory works from the picture." }] });
   assert.doesNotMatch(photo.next.detail, /photo/);

@@ -330,6 +330,21 @@ export async function releaseFactoryPo(orderId: string, factoryId: string): Prom
   return {};
 }
 
+// The owner approves a factory PO whose factory still has details or papers missing: the permission to go ahead with
+// that factory (accept_factory_pending, 15 days or until they are in) and the approval, in one go (0153).
+export async function approvePoPending(orderId: string, factoryId: string, reason: string, days: number | null): Promise<{ error?: string }> {
+  const me = await getMe();
+  if (me?.role !== "owner") return { error: "Only the owner approves and releases a factory PO. Send the PO for approval." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("release_factory_po_pending", { p_order: orderId, p_factory: factoryId, p_reason: reason.trim(), p_days: days });
+  if (error) return { error: friendly(error) };
+  revalidatePath("/");
+  revalidatePath("/today");
+  revalidatePath(`/orders/${orderId}`);
+  revalidatePath(`/factories/${factoryId}`);
+  return {};
+}
+
 // The orders team sends a complete plan for the owner's lock. The same checks as the release run first.
 export async function requestPoLock(orderId: string, factoryId: string): Promise<{ error?: string }> {
   const me = await getMe();

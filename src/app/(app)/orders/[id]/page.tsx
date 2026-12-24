@@ -11,6 +11,7 @@ import { fileNamesStyle, styleKey } from "@/lib/po-match";
 import { Outlook, PhotoStack, ShipClock } from "@/components/order-ui";
 import { StyleRows } from "@/components/style-rows";
 import { orderFromStyles, styleStates } from "@/lib/style-track";
+import { isKycBlock } from "@/lib/factory-kyc";
 import { OrderJourney } from "./order-journey";
 import { createClient } from "@/lib/supabase/server";
 import { OrderForm } from "../order-form";
@@ -397,11 +398,10 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
   const blockOf = new Map<string, string>();
   if (o.status === "open" && canEdit) {
     await Promise.all(groups.filter((g) => g.factoryId && !g.releasedAt).map(async (g) => {
-      const [{ data: r }, { data: s }] = await Promise.all([
-        g.lockRequestedAt ? supabase.rpc("release_blocker", { p_order: id, p_factory: g.factoryId! }) : Promise.resolve({ data: null }),
-        supabase.rpc("po_send_blocker", { p_order: id, p_factory: g.factoryId! }),
-      ]);
-      const why = (r as string | null) || (s as string | null);
+      // Sent for approval: everything that stops the owner's approval (0153), the factory's missing details included.
+      // Before that, only what stops it going for approval: missing details no longer do; the owner decides on them.
+      const { data: r } = await supabase.rpc(g.lockRequestedAt ? "po_approve_blocker" : "po_send_blocker", { p_order: id, p_factory: g.factoryId! });
+      const why = r as string | null;
       if (why) blockOf.set(g.factoryId!, why);
     }));
   }
@@ -518,7 +518,8 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
         </div>
         <ShipClock c={shipClock(due ?? null, today, o.status, ship.shipped > 0 && ship.toShip === 0)} date={due ? `${o.revised_ship_date && o.revised_ship_date !== o.ship_date ? "New date " : ""}${dayNear(due, today).replaceAll(" ", "\u00a0")}` : undefined} />
       </header>
-      <OrderJourney orderId={o.id} orderNo={o.order_no} j={jo} canEdit={canEdit} canRecordQc={canRecordQc(me)} shipBlocker={shipBlocker as string | null}>
+      <OrderJourney orderId={o.id} orderNo={o.order_no} j={jo}
+        factoryNames={Object.fromEntries(groups.filter((g) => g.factoryId).map((g) => [g.factoryId!, g.factoryShort || g.factoryName]))} canEdit={canEdit} canRecordQc={canRecordQc(me)} shipBlocker={shipBlocker as string | null}>
         {/* The journey card carries the main next step; these stay for any time. */}
         {o.status === "open" && canEnterDone(me?.role) && groups.some((g) => g.releasedAt) && jo.next.action.kind !== "update" && (
           <SheetButton orderId={o.id} mode="update" className="btn">Update progress</SheetButton>
@@ -585,6 +586,10 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
         asks={asksByStyle}
         ready={readyByFactory}
         hasBuyerPo={hasBuyerPo}
+        kycHold={me?.role === "owner" ? Object.fromEntries(groups.flatMap((g) => {
+          const why = g.factoryId && g.lockRequestedAt ? blockOf.get(g.factoryId) : null;
+          return why && isKycBlock(why) ? [[g.factoryId!, why]] : [];
+        })) : {}}
         cutHold={Object.fromEntries(lines.flatMap((l) => { const t = cutHold(l.style, ppm.get(l.id)!); return t ? [[l.id, { text: t, href: ppmHref(o.id, l.id) }]] : []; }))}
       />
       </div>

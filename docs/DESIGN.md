@@ -10,8 +10,9 @@ These rules keep every screen consistent. Every change follows them, including t
 - **Your approvals** (owner only, above To do) holds everything only the owner can clear: factory POs sent for approval and
   emails from unknown senders. Each line says what it is, who asked and how long it has waited, with Approve and Send back
   right there. These never also show in To do. The Home menu item counts them. A PO the owner can't approve yet says why
-  (`blockerLine()` in `src/lib/factory-kyc.ts`, with the missing items); when the factory's details are the reason it has
-  Add details and Send back, and the team's To do gets an amber "Owner can't approve" line with the same missing items.
+  (`blockerLine()` in `src/lib/factory-kyc.ts`, with the missing items, from `po_approve_blocker()`); when only the factory's
+  details are missing it has Send back, Add details and Approve, which approves with them pending (the owner's go-ahead for
+  that factory, `release_factory_po_pending`, 0153), and the team's To do gets an amber "Owner can't approve" line with the same missing items.
 - A note that tags me (order Notes tab) is a To do line in its order's block, amber, with Reply, until I reply on that order or tap Done.
 - **Weekly buyer updates** (Buyers > Weekly updates): every buyer with an open order hears from us once a week. Built by
   `buyerWeek()` in `src/lib/buyer-week.ts` from what the buyer's own page shows, never more. Home keeps one line in This week
@@ -41,7 +42,10 @@ These rules keep every screen consistent. Every change follows them, including t
 - Days to ship come from `shipClock()`, and the order-page area a stage opens comes from `areaOf()`, both in the same file.
 - **Style by style** (`src/lib/style-track.ts`): each style gets its own stage and next step from `journey()` run on that style
   alone, so a style waiting for a factory never holds back styles already being made. `orderFromStyles()` gives the order its one
-  next step: the order's own when red, else a style that is behind. A style may ship on its own date (`order_lines.ship_date`,
+  next step: the order's own when red, else a style that is behind. When a late style takes the lead, the order's own step to
+  get a factory PO out (pick the factory, Start production, approve) stays on the journey card as `also`, with its button, and
+  every factory whose PO isn't out has Start production on its header in Styles: a PO step is never only inside a closed box
+  (SO-0018, 24 Dec 2026). A style may ship on its own date (`order_lines.ship_date`,
   empty = the PO's); its plan works back from it. Orders has three tabs: By order, By style (`/orders/styles`), By factory
   (`/orders/factories`), all drawn with `StyleRows` (`src/components/style-rows.tsx`).
 - **Production lots** (`supabase/migrations/0149_production_lots.sql`, `src/lib/lots.ts`): a buyer wants 500 pcs made in two
@@ -66,7 +70,8 @@ These rules keep every screen consistent. Every change follows them, including t
   twice on a bill, another bill date, shares above the bill's Tally total); the order page checks Tally against all shares
   (`dispatch_tally_bills` gives `taken` and `shares`). Bills to pay reads the bill once from Tally, so it is never owed twice.
 - **Factory details and papers** (`supabase/migrations/0135_factory_kyc.sql`): `factory_gaps()` alone decides what a factory still
-  owes and "Ready for POs"; a factory PO can't be sent for approval or released until it is empty. Add factory takes every detail;
+  owes and "Ready for POs". Missing details never stop the team sending a PO for approval (0153, Dheeraj 24 Dec 2026); the owner
+  approves it once they are in, or approves it with them pending, which is the acceptance below. Add factory takes every detail;
   the factory page and the factory's own panel show `FactoryKycCard`, and Ask the factory sends its link with the missing list.
   Only the owner can accept a factory with them pending (`accept_factory_pending`, `supabase/migrations/0151_factory_kyc_waiver.sql`):
   15 days in an emergency or until they are in, with a reason. Then `factory_kyc_blocker()` lets its POs through, the missing

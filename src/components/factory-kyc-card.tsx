@@ -25,7 +25,7 @@ const FACTORY_EN = {
 const W = {
   en: {
     title: "Details and papers", ready: "Ready for POs", readySub: "Everything a PO and a payment need is here.",
-    missing: (n: number) => `${n} missing`, missingSub: "A PO can't be sent for approval until these are in.",
+    missing: (n: number) => `${n} missing`, missingSub: "POs still go to the owner for approval; the owner decides whether to go ahead with these pending.",
     fill: "Fill in details", edit: "Edit details", papers: "Papers", show: "See details and papers",
     bankMoved: (d: string) => `The factory changed its bank details on ${d}. Confirm them by phone before the next payment, then save them here.`,
     legal: "Legal name", gstin: "GSTIN", noGst: "No GST", pan: "PAN", udyam: "Udyam", address: "Address", contact: "Contact", mobile: "Mobile",

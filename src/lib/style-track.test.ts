@@ -53,6 +53,41 @@ test("a placed style moves on while another style in the PO still has no factory
   assert.deepEqual(styleCounts(ss), { late: 1, noFactory: 1, attention: 0, passed: 0 });
 });
 
+test("a factory PO still to go out is never hidden by a late style elsewhere (SO-0018 at Damru, 24 Dec 2026)", () => {
+  // Kkora's styles are late; Damru's three have targets but its PO was never sent. The late style leads, and
+  // Start production for Damru stays on as the order's other step, with its button.
+  const damru: TrackOrder = { ...tight, pos: [{ factoryId: "kkora", released: true, lockRequested: false }] };
+  const ss = styleStates([
+    { id: "a", style: "Digital print dress", factoryId: "kkora", hasRate: true },
+    { id: "b", style: "Black emb. dress", factoryId: "damru", hasRate: true },
+    { id: "c", style: "40s poplin midi dress", factoryId: "damru", hasRate: true },
+  ], damru, facts({ steps: [...lateSteps("a", 2), ...lateSteps("b", 0), ...lateSteps("c", 0)] }));
+  const base = journey({
+    status: "open", role: "merchandiser", hasBuyerPo: true, today, due: damru.due,
+    lines: [{ factoryId: "kkora", hasRate: true }, { factoryId: "damru", hasRate: true }, { factoryId: "damru", hasRate: true }],
+    groups: [{ factoryId: "kkora", released: true, lockRequested: false }, { factoryId: "damru", released: false, lockRequested: false }],
+    steps: [], packedAll: false, finalPassed: false, samplesToAct: 0, pendingUpdates: 0, dispatch: null,
+  });
+  assert.equal(base.next.label, "Start production");
+  const o = orderFromStyles(base, ss);
+  assert.equal(o.next.tone, "bad");
+  assert.deepEqual(o.also?.action, { kind: "start", factoryId: "damru" });
+  assert.equal(o.also?.label, "Start production");
+  // The owner's approval waiting is kept the same way.
+  const owner = journey({ ...{
+    status: "open", role: "owner", hasBuyerPo: true, today, due: damru.due,
+    lines: [{ factoryId: "kkora", hasRate: true }, { factoryId: "damru", hasRate: true }],
+    groups: [{ factoryId: "kkora", released: true, lockRequested: false }, { factoryId: "damru", released: false, lockRequested: true }],
+    steps: [], packedAll: false, finalPassed: false, samplesToAct: 0, pendingUpdates: 0, dispatch: null,
+  } });
+  assert.equal(orderFromStyles(owner, ss).also?.label, "Check and approve");
+  // A late step at the order's own production stage needs no second button.
+  const making = journey({ status: "open", role: "merchandiser", hasBuyerPo: true, today, due: damru.due, lines: [{ factoryId: "kkora", hasRate: true }],
+    groups: [{ factoryId: "kkora", released: true, lockRequested: false }], steps: [{ stage: "fabric", planned: "2026-12-20", done: null }],
+    packedAll: false, finalPassed: false, samplesToAct: 0, pendingUpdates: 0, dispatch: null });
+  assert.equal(orderFromStyles(making, ss).also, undefined);
+});
+
 test("several late styles are named together", () => {
   const ss = styleStates([
     { id: "a", style: "A", factoryId: "kkora", hasRate: true },

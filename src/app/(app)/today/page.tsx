@@ -462,11 +462,8 @@ export default async function HomePage({ searchParams }: PageProps<"/today">) {
   if (team && !owner) {
     const asked = (pos ?? []).filter((p) => p.lock_requested_at && !p.released_at && open.some((o) => o.id === p.order_id));
     const whys = await Promise.all(asked.map(async (p) => {
-      const [{ data: r }, { data: s }] = await Promise.all([
-        supabase.rpc("release_blocker", { p_order: p.order_id, p_factory: p.factory_id }),
-        supabase.rpc("po_send_blocker", { p_order: p.order_id, p_factory: p.factory_id }),
-      ]);
-      return (r as string | null) || (s as string | null);
+      const { data: r } = await supabase.rpc("po_approve_blocker", { p_order: p.order_id, p_factory: p.factory_id });
+      return r as string | null;
     }));
     asked.forEach((p, i) => {
       const why = whys[i];
@@ -1059,13 +1056,10 @@ export default async function HomePage({ searchParams }: PageProps<"/today">) {
       asks.length ? loadTeam() : Promise.resolve([]),
       // What stops the approval (the plan, the buyer's PO) or the email after it (photos, the factory's email).
       Promise.all(asks.map(async (p) => {
-        const [{ data: r }, { data: s }] = await Promise.all([
-          supabase.rpc("release_blocker", { p_order: p.order_id, p_factory: p.factory_id }),
-          supabase.rpc("po_send_blocker", { p_order: p.order_id, p_factory: p.factory_id }),
-        ]);
-        // The first sentence says it, with what is missing; the PO page has the rest and the fix. The factory's
-        // details are kept apart: the owner may accept the factory with them pending whatever else is still to fix.
-        return { why: (r as string | null) || (s as string | null), kyc: isKycBlock(s as string | null) };
+        const { data: r } = await supabase.rpc("po_approve_blocker", { p_order: p.order_id, p_factory: p.factory_id });
+        // The first sentence says it, with what is missing; the PO page has the rest and the fix. When only the
+        // factory's details stand in the way, the owner approves with them pending right here (0153).
+        return { why: r as string | null, kyc: isKycBlock(r as string | null) };
       })),
       asks.length ? supabase.from("companies").select("po_mail_test_to").eq("id", companyId).maybeSingle() : Promise.resolve({ data: null }),
     ]);

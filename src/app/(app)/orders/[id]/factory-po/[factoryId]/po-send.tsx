@@ -92,7 +92,7 @@ export function PoSend({ orderId, factoryId, released, blocker, factoryEmail, de
     if (a.requestedAt) {
       tone = "warn";
       title = a.isOwner ? `Waiting for your approval · sent by ${a.requestedBy || "the orders team"} ${at(a.requestedAt)}` : `Waiting for ${a.ownerName}'s approval · sent ${at(a.requestedAt)}`;
-      body = stop ? `Something changed since it was sent: ${stop}`
+      body = stop ? `It can't be approved yet. ${stop}`
         : a.isOwner ? "Check the PO below. Approving locks the plan and emails the PO to the factory; they accept by replying \"Accepted\"."
         : "Once approved, the PO is emailed to the factory straight away, and followed up every 2 hours until they accept.";
     } else if (a.note) {

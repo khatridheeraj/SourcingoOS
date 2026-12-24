@@ -15,6 +15,8 @@ import { sizeEntries } from "@/lib/sizes";
 import { StyleDetails, type StyleDetail } from "./style-details";
 import { SplitLots, type SplitInfo } from "./split-lots";
 import { ErrorFix } from "@/components/fix-link";
+import { KycWaiver } from "@/components/kyc-waiver";
+import { SheetButton } from "@/components/order-sheet";
 import { openHelp } from "@/components/help/help-chat";
 import { moveLateTargets } from "../quick-actions";
 import { andList } from "@/lib/quick";
@@ -84,7 +86,7 @@ function verdict(c: Cell, today: string): { text: string; cls: string } | null {
 
 // Every style as its own card with its full TNA, grouped by factory. A factory's plan is asked for and entered first;
 // its PO is released only once nothing is missing, and actual dates are entered after that.
-export function OrderStyles({ orderId, orderNo, companyId, open, canEdit, canDone, isOwner, today, now, dueDate, groups, initial, initialExtras, factoryDates, baselines, qc, floor = {}, counts = {}, asks = {}, ready = {}, hasBuyerPo, cutHold = {} }: {
+export function OrderStyles({ orderId, orderNo, companyId, open, canEdit, canDone, isOwner, today, now, dueDate, groups, initial, initialExtras, factoryDates, baselines, qc, floor = {}, counts = {}, asks = {}, ready = {}, hasBuyerPo, cutHold = {}, kycHold = {} }: {
   orderId: string;
   orderNo: string;
   companyId: string;
@@ -113,6 +115,9 @@ export function OrderStyles({ orderId, orderNo, companyId, open, canEdit, canDon
   hasBuyerPo: boolean;
   // Styles whose cutting waits for their PPM (src/lib/ppm.ts): why, and where the PPM is.
   cutHold?: Record<string, { text: string; href: string }>;
+  // Factory POs sent for approval that wait only on the factory's details (by factory): the owner approves them with
+  // the papers pending (0153). The sentence names what is missing.
+  kycHold?: Record<string, string>;
 }) {
   const router = useRouter();
   const [dates, setDates] = useState<Dates>(initial);
@@ -517,6 +522,16 @@ export function OrderStyles({ orderId, orderNo, companyId, open, canEdit, canDon
                   <Link href={`/factories/market/new?order=${orderId}`} className="link ml-auto text-[13px]">Get factory quotes</Link>
                 )}
               </div>
+              {/* The way to get this factory's PO out is always on show, whatever the order's next step says: a late
+                  style at another factory once took the order's next step and left only the closed box below (SO-0018,
+                  24 Dec 2026). Once sent for approval the box under the header carries it for the owner. */}
+              {editable && g.factoryId && !released && !(isOwner && g.lockRequestedAt) && (
+                <div className="row">
+                  <SheetButton orderId={orderId} mode="start" factoryId={g.factoryId} className="btn sm primary">
+                    {g.lockRequestedAt ? "See the plan sent for approval" : g.lockNote ? "Fix and send again" : isOwner ? "Start production and approve" : "Start production"}
+                  </SheetButton>
+                </div>
+              )}
               {canEdit && g.factoryId && released && (
                 <div className="row">
                   {editable && <FactoryLink factoryId={g.factoryId} name={g.factoryShort || g.factoryName} phone={g.factoryPhone} />}
@@ -592,6 +607,11 @@ export function OrderStyles({ orderId, orderNo, companyId, open, canEdit, canDon
                     onClick={() => run(`rel:${g.factoryId}`, () => moveLateTargets(orderId, g.factoryId!, true), `Moved to ${dayNear(target)} and approved. The PO is emailed to ${g.factoryName} within the hour.`)}>
                     {busy === `rel:${g.factoryId}` ? "Approving…" : `Move to ${dayNear(target)} and approve`}
                   </button>
+                ) : !gaps.length && kycHold[g.factoryId] ? (
+                  <div className="w-full stack gap-2">
+                    <p className="m-0 text-[13px] text-warn">{kycHold[g.factoryId].replace(/ Fill them on the factory's page.*$/, "")} Approve to go ahead with them pending; the team keeps collecting them.</p>
+                    <KycWaiver factoryId={g.factoryId} factory={g.factoryName} state={{ kind: "none" }} owner approve={{ orderId }} />
+                  </div>
                 ) : !gaps.length && (
                   <button type="button" className="btn primary" disabled={pending || unsaved(g) || !hasBuyerPo}
                     onClick={() => run(`rel:${g.factoryId}`, () => releaseFactoryPo(orderId, g.factoryId!), `Approved. The PO is emailed to ${g.factoryName} within the hour.`)}>

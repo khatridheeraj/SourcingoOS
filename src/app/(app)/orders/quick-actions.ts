@@ -73,13 +73,10 @@ export async function loadQuick(orderId: string): Promise<{ error?: string; orde
   }
   // A plan waiting for approval can have changed since it was sent: say what stops it, so nobody presses a button that fails.
   await Promise.all(groups.filter((g) => g.factoryId && g.lockRequestedAt && !g.released).map(async (g) => {
-    // The plan (release_blocker) first, then the factory itself: its details and papers, its audit (po_send_blocker).
-    // A PO sent before a newer rule went live is stopped only by the second (7 Dec 2026, SO-0025).
-    const [{ data: r }, { data: s }] = await Promise.all([
-      supabase.rpc("release_blocker", { p_order: orderId, p_factory: g.factoryId }),
-      supabase.rpc("po_send_blocker", { p_order: orderId, p_factory: g.factoryId }),
-    ]);
-    const why = str(r) || str(s);
+    // The plan, then the photos, email and audit, then the factory's details unless the owner accepted them pending
+    // (po_approve_blocker, 0153). A PO sent before a newer rule went live is stopped only by the later ones (SO-0025).
+    const { data: r } = await supabase.rpc("po_approve_blocker", { p_order: orderId, p_factory: g.factoryId });
+    const why = str(r);
     g.blocker = why ? friendly({ message: why }) : undefined;
   }));
   const owner = team.find((m) => m.role === "owner" && m.active);
@@ -122,7 +119,7 @@ export type StartInput = {
 
 // Starts a factory's production in one go: missing factory and rates, targets for every step, the request to the
 // factory, its agreement, and the plan sent for the owner's lock (or locked, when the owner does it).
-export async function startProduction(orderId: string, input: StartInput): Promise<{ error?: string; done?: string; factoryId?: string }> {
+export async function startProduction(orderId: string, input: StartInput): Promise<{ error?: string; done?: string; factoryId?: string; kyc?: boolean }> {
   const me = await getMe();
   if (!canEditOrders(me?.role)) return { error: "Only the orders team can start production." };
   const b = Number(input.bufferDays);
@@ -203,6 +200,10 @@ export async function startProduction(orderId: string, input: StartInput): Promi
   err = await step("accept_targets_for_factory", { p_order: orderId, p_factory: factoryId });
   if (err) return { error: err };
   if (me?.role === "owner") {
+    // The factory's details aren't complete and the owner hasn't accepted it with them pending: the plan waits for
+    // the owner's go-ahead in the same sheet, as an approval with papers pending (0153), instead of failing here.
+    const { data: kyc } = await supabase.rpc("factory_kyc_blocker", { p_factory: factoryId });
+    if (kyc) return { done: friendly({ message: kyc as string }), factoryId, kyc: true };
     err = await step("release_factory_po", { p_order: orderId, p_factory: factoryId });
     if (err) return { error: err };
     revalidatePath("/");

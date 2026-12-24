@@ -4,14 +4,17 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "@/components/toast";
 import { acceptPending, endPending } from "@/app/(app)/factories/[id]/actions";
+import { approvePoPending } from "@/app/(app)/orders/actions";
 import { day, dayAt } from "@/lib/format";
 import { EXTENSION_DAYS, waiverWhen, type WaiverState } from "@/lib/factory-waiver";
 
 // The owner's acceptance of a factory whose details or papers are still pending (0151), drawn the same on the
 // factory's page, the PO page and in Your approvals. Everyone on the team sees that it holds, until when, why and
 // who gave it; only the owner gives it, extends it or takes it back. The missing items stay listed above it.
-export function KycWaiver({ factoryId, factory, state, owner, by, compact, onDone }: {
+export function KycWaiver({ factoryId, factory, state, owner, by, compact, onDone, approve }: {
   factoryId: string; factory: string; state: WaiverState; owner: boolean;
+  // A factory PO waiting for the owner: the acceptance and the approval in one go (0153).
+  approve?: { orderId: string; testTo?: string | null };
   // Who gave it, by name.
   by?: string;
   // In a list line (Your approvals): only the form, opened at once.
@@ -19,7 +22,7 @@ export function KycWaiver({ factoryId, factory, state, owner, by, compact, onDon
   onDone?: () => void;
 }) {
   const router = useRouter();
-  const [open, setOpen] = useState(!!compact);
+  const [open, setOpen] = useState(!!compact || !!approve);
   const [days, setDays] = useState<number | null>(EXTENSION_DAYS);
   const [reason, setReason] = useState("");
   const [err, setErr] = useState("");
@@ -40,6 +43,8 @@ export function KycWaiver({ factoryId, factory, state, owner, by, compact, onDon
     <form className="flex flex-col gap-3" onSubmit={(e) => {
       e.preventDefault();
       if (reason.trim().length < 5) return setErr("Say in a few words why, for the record.");
+      if (approve) return run(() => approvePoPending(approve.orderId, factoryId, reason, days),
+        `Approved with details pending. The PO goes to ${approve.testTo ? "the test inbox" : factory} within the hour.`);
       run(() => acceptPending(factoryId, reason, days),
         days ? `${factory} accepted for ${EXTENSION_DAYS} days. Its POs can go ahead.` : `${factory} accepted until its papers are in.`);
     }}>
@@ -50,6 +55,7 @@ export function KycWaiver({ factoryId, factory, state, owner, by, compact, onDon
         <button type="button" role="radio" aria-checked={days === null} disabled={pending} onClick={() => setDays(null)}>Until the papers are in</button>
       </div>
       <p className="muted m-0 text-[12.5px]">
+        {approve ? "Approving emails this PO to the factory now. " : ""}
         {days ? `POs to ${factory} can go for approval and be approved until ${day(addDays(EXTENSION_DAYS - 1))}. Then they wait for the missing items again.`
           : `POs to ${factory} go ahead until you take it back. The team keeps collecting what is missing.`}
         {" "}Its email and its audit still count.
@@ -61,9 +67,10 @@ export function KycWaiver({ factoryId, factory, state, owner, by, compact, onDon
       {err && <p className="errbox m-0" role="alert">{err}</p>}
       <div className="row">
         <button type="submit" className="btn primary max-sm:min-h-[44px] max-sm:w-full" disabled={pending}>
-          {pending ? "Saving…" : days ? `Accept for ${EXTENSION_DAYS} days` : "Accept until the papers are in"}
+          {pending ? "Saving…" : approve ? (days ? `Approve, papers due in ${EXTENSION_DAYS} days` : "Approve, papers to follow")
+            : days ? `Accept for ${EXTENSION_DAYS} days` : "Accept until the papers are in"}
         </button>
-        <button type="button" className="btn" disabled={pending} onClick={() => { setOpen(false); setErr(""); onDone?.(); }}>Cancel</button>
+        {!(approve && !compact) && <button type="button" className="btn" disabled={pending} onClick={() => { setOpen(false); setErr(""); onDone?.(); }}>Cancel</button>}
       </div>
     </form>
   );

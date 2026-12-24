@@ -36,7 +36,7 @@ export type Approval = {
   checksHref?: string;
   // A factory audit: decided right here with the same form as on the audit's page.
   audit?: { factoryId: string; auditId: string; factory: string; recommendation: AuditResult; criticalNos: number };
-  // Held only on the factory's details or papers: the owner may accept the factory with them pending (0151).
+  // Held only on the factory's details or papers: the owner approves with them pending, which accepts the factory (0151, 0153).
   canAccept?: boolean;
 };
 
@@ -98,8 +98,9 @@ function Row({ a }: { a: Approval }) {
         ) : a.fix ? mode === "" && (
           <>
             <button type="button" className="btn sm" onClick={() => setMode("back")}>Send back</button>
-            {a.canAccept && <button type="button" className="btn sm" onClick={() => setMode("accept")}>Accept pending</button>}
-            <Link href={a.fix.href} className="btn sm accent">{a.fix.label}</Link>
+            {/* Only the factory's details stand in the way: approving with them pending is the owner's permission (0153). */}
+            <Link href={a.fix.href} className={`btn sm ${a.canAccept ? "" : "accent"}`}>{a.canAccept ? "Add details" : a.fix.label}</Link>
+            {a.canAccept && <button type="button" className="btn sm accent" onClick={() => setMode("accept")}>Approve</button>}
           </>
         ) : a.kind === "email" || a.blocker ? (
           <Link href={a.href} className="btn sm">{a.kind === "email" ? "Accept or ignore" : "Check"}</Link>
@@ -117,8 +118,9 @@ function Row({ a }: { a: Approval }) {
       )}
       {mode === "accept" && a.factoryId && (
         <div className="appr-confirm">
-          <p className="m-0 text-[13px]">{a.factoryName}&apos;s details and papers aren&apos;t complete. You can accept it with them pending; the team still collects them.</p>
-          <KycWaiver factoryId={a.factoryId} factory={a.factoryName ?? "the factory"} state={{ kind: "none" }} owner compact onDone={() => setMode("")} />
+          <p className="m-0 text-[13px]">{a.factoryName}&apos;s details and papers aren&apos;t complete. Approve to go ahead with them pending; the team still collects them.</p>
+          <KycWaiver factoryId={a.factoryId} factory={a.factoryName ?? "the factory"} state={{ kind: "none" }} owner compact onDone={() => setMode("")}
+            approve={a.orderId ? { orderId: a.orderId, testTo: a.testTo } : undefined} />
         </div>
       )}
       {mode === "approve" && a.orderId && a.factoryId && (
